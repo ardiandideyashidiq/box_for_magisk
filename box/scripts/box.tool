@@ -660,7 +660,6 @@ secret=""
 
 webroot() {
 path_webroot="/data/adb/modules/box_for_root/webroot/index.html"
-touch -n > $path_webroot
   echo -e '
   <!DOCTYPE html>
   <script>
