@@ -13,23 +13,14 @@
 • 此模块支持通过 `Magisk/APatch/KernelSU 管理器`直接更新，更新后无需重启设备即可生效。
 
 ### 内核更新
-此模块包含以下内核：  
-• [clash](https://github.com/Dreamacro/clash)（仓库已删除）  
-• [clash.meta](https://github.com/MetaCubeX/mihomo)  
-• [sing-box](https://github.com/SagerNet/sing-box)  
-• [v2ray-core](https://github.com/v2fly/v2ray-core)  
-• [Xray-core](https://github.com/XTLS/Xray-core)  
-• [Hysteria](https://v2.hysteria.network/)
-
-使用的内核由 `settings.ini` 中的 `bin_name` 指定，可设置为 `clash`、`sing-box`、`xray`、`v2fly` 或 `hysteria`（默认值为 `clash`）。对于 Clash，`xclash_option` 可选择默认的 `mihomo` 或 `premium`。
-每个内核运行于 `/data/adb/box/bin/${bin_name}` 目录。其配置文件位于 `/data/adb/box` 下对应的目录中，例如 `clash/config.yaml`、`sing-box/config.json` 或 `hysteria/config.yaml`。请仅在 BFR 停止时编辑内核配置，并确保监听端口与 `settings.ini` 中的 `tproxy_port`（`9898`）和 `redir_port`（`9797`）一致。
-
+此模块仅使用一个内核：[mihomo](https://github.com/MetaCubeX/mihomo)（clash）。
+该内核运行于 `/data/adb/box/bin/clash`（指向 `/data/adb/box/bin/xclash/mihomo` 的符号链接）。其配置文件位于 `/data/adb/box/clash/config.yaml`。请仅在 BFR 停止时编辑内核配置，并确保监听端口与 `settings.ini` 中的 `tproxy_port`（`9898`）和 `redir_port`（`9797`）一致。
 请确保连接互联网后执行以下命令以更新内核文件：
 ```shell
 su -c /data/adb/box/scripts/box.tool upkernel
 ```
 
-如果您选择了 `clash` 或 `sing-box`，并且需要使用控制面板（dashboard），还需执行以下命令：
+如果您需要使用控制面板（dashboard），还需执行以下命令：
 ```shell
 su -c /data/adb/box/scripts/box.tool upxui
 ```
@@ -44,9 +35,9 @@ su -c /data/adb/box/scripts/box.tool all
 您可以通过 Magisk/KernelSU 管理器启用或停用模块，从而实时启动或停止 BFR 服务，无需重启设备。服务启动可能需要几秒钟，停止则会立即生效。
 
 ### 核心配置
-• 有关通过 `bin_name` 选择内核的信息，请参见“内核更新”部分。  
-• 请根据需要自定义各内核的配置文件。脚本会检查配置是否有效，并将检查结果保存在 `/data/adb/box/run/runs.log`。  
-• **提示：**`clash` 和 `sing-box` 均提供透明代理脚本。更多配置说明请参阅官方文档：[Clash](https://github.com/Dreamacro/clash/wiki/configuration)（master 分支已删除）和 [sing-box](https://sing-box.sagernet.org/configuration/outbound/)。
+• 有关更新 mihomo 内核的信息，请参见“内核更新”部分。  
+• 请根据需要自定义 clash 配置文件。脚本会检查配置是否有效，并将检查结果保存在 `/data/adb/box/run/runs.log`。  
+• **提示：**更多配置说明请参阅 mihomo 官方文档：[mihomo](https://wiki.metacubex.one/en/)。
 
 ### 应用、进程和网络接口过滤
 • 默认情况下，BFR 会代理所有 Android 用户的所有应用流量。  
@@ -70,7 +61,7 @@ su -c /data/adb/box/scripts/box.tool all
 • `mixed`：重定向 TCP，通过 TUN 转发 UDP。  
 • `enhance`：重定向 TCP，使用 TPROXY 代理 UDP。  
 • `tun`：通过自动路由的 TUN 接口代理 TCP 和 UDP。  
-• 各内核支持的模式不同：`xray` 和 `v2fly` 仅支持 `tproxy`；`hysteria` 支持 `redirect`、`tproxy` 和 `enhance`。`clash` 和 `sing-box` 支持其配置允许的模式。
+• 五种模式均由 mihomo 内核支持。
 
 ### 配置网络接口过滤
 • 默认情况下，BFR 会透明代理 `localhost` 和热点流量（包括 USB 网络共享）。  
@@ -79,7 +70,7 @@ su -c /data/adb/box/scripts/box.tool all
 • 可使用 `ifconfig` 命令查看 AP 接口名称。
 
 ### 定时更新 Geo 数据和订阅
-• 编辑 `/data/adb/box/settings.ini`，将 `run_crontab="true"`，并按需将 `update_geo="true"` 和/或 `update_subscription="true"`。帮助信息中，`subs` 命令仅说明支持 Clash 订阅更新。
+• 编辑 `/data/adb/box/settings.ini`，将 `run_crontab="true"`，并按需将 `update_geo="true"` 和/或 `update_subscription="true"`。`subs` 命令会更新 Clash 订阅。
 • 使用 cron 语法设置 `interva_update`。默认值为 `0 0,6,12,18 * * *`（每天四次），并非 `@daily`。  
 • 可在 `/data/adb/box/crontab.cfg` 中添加其他计划任务：
 ```shell

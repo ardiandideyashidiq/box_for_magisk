@@ -13,33 +13,26 @@ Jika Anda benar-benar tidak tahu cara mengonfigurasi modul ini, Anda mungkin mem
 • Modul ini mendukung pembaruan langsung melalui `Magisk/APatch/KernelSU Manager`, dan pembaruan akan berlaku tanpa perlu memulai ulang perangkat.  
 
 ### Pembaruan Kernel
-Modul ini mencakup kernel berikut:  
-• [clash](https://github.com/Dreamacro/clash) (repositori telah dihapus)   
-• [clash.meta](https://github.com/MetaCubeX/mihomo)   
-• [sing-box](https://github.com/SagerNet/sing-box)  
-• [v2ray-core](https://github.com/v2fly/v2ray-core)  
-• [Xray-core](https://github.com/XTLS/Xray-core)  
-• [hysteria](https://v2.hysteria.network/)  
+Modul ini menggunakan satu kernel: [mihomo](https://github.com/MetaCubeX/mihomo) (clash).
+Core yang digunakan adalah mihomo (clash), dijalankan dari `/data/adb/box/bin/clash` (symlink ke `/data/adb/box/bin/xclash/mihomo`).
 
-Nama core yang digunakan ditentukan oleh `bin_name` dalam `settings.ini`. Nilai yang tersedia: `clash`, `sing-box`, `xray`, `v2fly`, dan `hysteria` (default: `clash`). Untuk core Clash, `xclash_option` memilih `mihomo` (default) atau `premium`.
-
-Setiap core dijalankan dari `/data/adb/box/bin/${bin_name}`. File konfigurasi berada di direktori yang sesuai dalam `/data/adb/box`, misalnya `clash/config.yaml`, `sing-box/config.json`, atau `hysteria/config.yaml`. Edit konfigurasi hanya saat BFR berhenti, dan sesuaikan port listener dengan `tproxy_port` (`9898`) serta `redir_port` (`9797`) di `settings.ini`.
+File konfigurasinya berada di `/data/adb/box/clash/config.yaml`. Edit konfigurasi hanya saat BFR berhenti, dan sesuaikan port listener dengan `tproxy_port` (`9898`) serta `redir_port` (`9797`) di `settings.ini`.
 
 Pastikan Anda terhubung ke internet dan jalankan perintah berikut untuk memperbarui file kernel:  
 ```shell
-# perbarui kernel yang dipilih, sesuai dengan `bin_name`
+# perbarui kernel mihomo
 su -c /data/adb/box/scripts/box.tool upkernel
 ```
 
-Jika Anda memilih `clash` atau `sing-box`, Anda mungkin juga perlu menjalankan perintah berikut untuk memasang panel kontrol (dashboard):  
+Anda mungkin juga perlu menjalankan perintah berikut untuk memasang panel kontrol (dashboard):  
 ```shell
-# Perbarui panel admin clash/sing-box
+# Perbarui panel admin clash
 su -c /data/adb/box/scripts/box.tool upxui
 ```
 
 Sebagai alternatif, Anda dapat memperbarui semuanya sekaligus, meskipun cara ini mungkin menggunakan ruang penyimpanan lebih banyak dari yang diperlukan:  
 ```shell
-# Perbarui semua file (termasuk berbagai jenis kernel dan GeoX)
+# Perbarui semua file (kernel, GeoX, langganan, dan panel kontrol)
 su -c /data/adb/box/scripts/box.tool all
 ```
 
@@ -48,9 +41,9 @@ su -c /data/adb/box/scripts/box.tool all
 • Anda dapat memulai atau menghentikan layanan BFR secara langsung dengan mengaktifkan atau menonaktifkan modul melalui aplikasi Magisk/KernelSU Manager, tanpa perlu memulai ulang perangkat. Layanan mungkin memerlukan beberapa detik untuk dimulai, sedangkan penghentian berlaku seketika.
 
 ### Konfigurasi core
-• Untuk informasi tentang pemilihan core melalui `bin_name`, lihat bagian **Pembaruan Kernel**.   
-• Sesuaikan setiap file konfigurasi core sesuai kebutuhan. Skrip akan memeriksa validitas konfigurasi, dan hasilnya disimpan di `/data/adb/box/run/runs.log`.   
-• **Tips:** `clash` dan `sing-box` menyertakan skrip untuk proxy transparan. Untuk konfigurasi lebih lanjut, lihat dokumentasi resmi: [Clash](https://github.com/Dreamacro/clash/wiki/configuration) (branch master telah dihapus) dan [sing-box](https://sing-box.sagernet.org/configuration/outbound/).  
+• Lihat bagian **Pembaruan Kernel** untuk memperbarui core mihomo.   
+• Sesuaikan file konfigurasi clash sesuai kebutuhan. Skrip akan memeriksa validitas konfigurasi, dan hasilnya disimpan di `/data/adb/box/run/runs.log`.   
+• **Tips:** Untuk konfigurasi lebih lanjut, lihat dokumentasi resmi mihomo: [mihomo](https://wiki.metacubex.one/en/).  
 
 ### Memfilter aplikasi (daftar blokir/daftar izin)
 • Secara default, BFR mem-proxy lalu lintas dari semua aplikasi milik semua pengguna Android.   
@@ -73,7 +66,7 @@ su -c /data/adb/box/scripts/box.tool all
 • `mixed`: TCP menggunakan redirect dan UDP melalui TUN.  
 • `enhance`: TCP menggunakan redirect dan UDP menggunakan TPROXY.    
 • `tun`: TCP dan UDP melalui antarmuka TUN dengan rute otomatis.  
-• Dukungan mode bergantung pada core: `xray` dan `v2fly` hanya menggunakan `tproxy`; `hysteria` mendukung `redirect`, `tproxy`, dan `enhance`. `clash` dan `sing-box` mendukung mode sesuai konfigurasi masing-masing.   
+• Kelima mode didukung oleh core mihomo.   
 
 ### Melewati proxy transparan saat menggunakan Wi-Fi atau hotspot
 • Filter antarmuka jaringan terdapat di `/data/adb/box/ap.list.cfg`. Format `allow <prefix>` menyertakan antarmuka, sedangkan `ignore <prefix>` mengecualikannya. Awalnya, daftar `allow` mencakup `ap+`, `wlan+`, `rndis+`, `swlan+`, `ncm+`, dan `eth+`.  
@@ -81,7 +74,7 @@ su -c /data/adb/box/scripts/box.tool all
 • Jalankan perintah `ifconfig` di terminal untuk mengetahui nama antarmuka AP.   
 
 ### Menjadwalkan pembaruan Geo dan langganan
-• Buka `/data/adb/box/settings.ini` dan ubah `run_crontab="true"`. Aktifkan pembaruan yang diperlukan melalui `update_geo="true"` dan/atau `update_subscription="true"`. Perintah `subs` mendokumentasikan pembaruan langganan untuk `clash` saja.
+• Buka `/data/adb/box/settings.ini` dan ubah `run_crontab="true"`. Aktifkan pembaruan yang diperlukan melalui `update_geo="true"` dan/atau `update_subscription="true"`. Perintah `subs` memperbarui langganan clash.
 • Atur `interva_update` menggunakan sintaks cron. Nilai default-nya adalah `0 0,6,12,18 * * *` (empat kali sehari), bukan `@daily`.  
 • Anda dapat menambahkan tugas terjadwal lainnya di `/data/adb/box/crontab.cfg`.  
 ```shell

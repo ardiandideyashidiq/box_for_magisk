@@ -18,10 +18,10 @@
 </div>
 
 ## Introduction
-`Box for Root` (BFR) is a [Magisk](https://github.com/topjohnwu/Magisk), [KernelSU](https://github.com/tiann/KernelSU), and [APatch](https://github.com/bmax121/APatch) module for running transparent proxies on rooted Android devices. It supports Clash/Mihomo, `sing-box`, `v2fly`, `xray`, and `hysteria`.
+`Box for Root` (BFR) is a [Magisk](https://github.com/topjohnwu/Magisk), [KernelSU](https://github.com/tiann/KernelSU), and [APatch](https://github.com/bmax121/APatch) module for running transparent proxies on rooted Android devices. It runs the Clash/Mihomo core only.
 
 ## Features
-- Multiple proxy cores and network modes, with configurable app and process filtering.
+- Five network modes for the Mihomo core, with configurable app and process filtering.
 - Automatic service start after boot and service control from the manager or command line.
 - Optional network-state controls, scheduled updates, and cgroup resource limits.
 
@@ -32,7 +32,7 @@ The installer offers interactive options for download acceleration and proxy-cor
 
 ### Offline installation (per-arch assets)
 
-Release assets also include per-architecture offline builds — `box_for_root-<version>-arm64.zip`, `-armv7.zip`, and `-x86_64.zip` — which bundle all proxy cores (mihomo, sing-box, xray, v2fly, hysteria), `yq`, `curl`, the zashboard dashboard, and GeoIP/GeoSite data, so installation needs no network. Pick the asset matching your device (`arm64-v8a` → `-arm64`, `armeabi-v7a` → `-armv7`, `x86_64` emulator → `-x86_64`) and install it from the manager as usual; the installer detects the bundled binaries and skips all download prompts. The plain `box_for_root-<version>.zip` remains the online installer and is what in-manager online updates use. Your own subscription/config still needs network at runtime, as before. Bundled core versions are pinned in `offline/versions.env` (maintainers: see `offline/README.md`); each offline zip contains a `box/bin/.offline` manifest with the bundled versions and SHA-256 hashes.
+Release assets also include per-architecture offline builds — `box_for_root-<version>-arm64.zip`, `-armv7.zip`, and `-x86_64.zip` — which bundle the mihomo core, `yq`, `curl`, the zashboard dashboard, and GeoIP/GeoSite data, so installation needs no network. Pick the asset matching your device (`arm64-v8a` → `-arm64`, `armeabi-v7a` → `-armv7`, `x86_64` emulator → `-x86_64`) and install it from the manager as usual; the installer detects the bundled binaries and skips all download prompts. The plain `box_for_root-<version>.zip` remains the online installer and is what in-manager online updates use. Your own subscription/config still needs network at runtime, as before. The bundled core version is pinned in `offline/versions.env` (maintainers: see `offline/README.md`); each offline zip contains a `box/bin/.offline` manifest with the bundled versions and SHA-256 hashes.
 
 ## Apk Manager
 You can use the **BFR Manager** app (optional) to manage Box for Root on your device.
@@ -41,11 +41,11 @@ You can use the **BFR Manager** app (optional) to manage Box for Root on your de
 
 ## Files and Configuration
 - Module files: `/data/adb/modules/box_for_root`
-- Persistent data, scripts, and proxy-core configurations: `/data/adb/box`
+- Persistent data, scripts, and the clash configuration: `/data/adb/box`
 - Main settings: `/data/adb/box/settings.ini`
 - Runtime logs and state: `/data/adb/box/run`
 
-The selected core is set by `bin_name` in `settings.ini` (`clash`, `sing-box`, `xray`, `v2fly`, or `hysteria`). Its executable is stored in `/data/adb/box/bin`; its configuration is in the matching directory under `/data/adb/box` (for example, `/data/adb/box/clash/config.yaml`). Edit configuration files only while BFR is stopped, and keep their proxy listener ports consistent with `settings.ini`.
+The core is Mihomo (`clash`): its executable is `/data/adb/box/bin/clash` (a symlink to `/data/adb/box/bin/xclash/mihomo`), and its configuration is `/data/adb/box/clash/config.yaml`. Edit the configuration only while BFR is stopped, and keep its proxy listener ports consistent with `settings.ini`.
 
 ### Network modes
 Set `network_mode` in `settings.ini` to one of the following:
@@ -58,7 +58,7 @@ Set `network_mode` in `settings.ini` to one of the following:
 | `enhance` | Redirect TCP and TProxy UDP |
 | `tun` | Route TCP and UDP through an auto-routed TUN interface |
 
-Supported modes depend on the selected core. `xray` and `v2fly` require `tproxy`; `hysteria` supports `redirect`, `tproxy`, and `enhance`. `clash` and `sing-box` support the modes their configurations provide. `tun` mode is available for `clash` and `sing-box`.
+All five modes are supported by the Mihomo core. `tun` requires a `tun:` block in the clash configuration (BFR adds one automatically on start when missing).
 
 ### App, process, and interface filters
 - `/data/adb/box/package.list.cfg` controls app filtering. Choose `mode:blacklist` (the default) to proxy all apps except listed packages, or `mode:whitelist` to proxy only listed packages. Add one Android package name per line; a user ID can optionally prefix a package (for example, `0:com.example.app`).
@@ -72,7 +72,7 @@ IPv6 support, network-state service control, and cgroup resource limits are disa
 - Network-state service control: `enable_network_service_control`, `use_module_on_wifi_disconnect`, `use_module_on_wifi`, and the SSID matching options.
 - Resource limits: `cgroup_memcg` / `memcg_limit`, `cgroup_cpuset` / `allow_cpu`, and `cgroup_blkio` / `weight`.
 - IPv6 support: `ipv6`.
-- Scheduled Geo and subscription updates: set `run_crontab` and the relevant update options to `true`, then set the `interva_update` schedule. Its default is `0 0,6,12,18 * * *` (four times daily). The `subs` command documents subscription updates for `clash` only.
+- Scheduled Geo and subscription updates: set `run_crontab` and the relevant update options to `true`, then set the `interva_update` schedule. Its default is `0 0,6,12,18 * * *` (four times daily). The `subs` command updates the clash subscription.
 
 ## Manage Service Start/Stop
 By default, BFR starts after boot. Enable or disable the module in the manager to start or stop its service. You can also use the installed `/dev/sbfr` command:
@@ -97,7 +97,7 @@ Run `box.tool help` to see all available commands:
 su -c /data/adb/box/scripts/box.tool help
 ```
 
-Commands include `check`, `geosub`, `geox`, `subs`, `upkernel`, `upxui`, `upyq`, `upcurl`, `reload`, `webroot`, `memcg`, `cpuset`, `blkio`, `bond0`, `bond1`, and `all`. The `subs` command documents subscription updates for `clash` only. Service commands are `start`, `stop`, `restart`, `status`, `cron`, and `kcron`; firewall commands are `enable`, `disable`, and `renew`.
+Commands include `check`, `geosub`, `geox`, `subs`, `upkernel`, `upxui`, `upyq`, `upcurl`, `reload`, `webroot`, `memcg`, `cpuset`, `blkio`, `bond0`, `bond1`, and `all`. Service commands are `start`, `stop`, `restart`, `status`, `cron`, and `kcron`; firewall commands are `enable`, `disable`, and `renew`.
 
 Logs are stored in `/data/adb/box/run`. For more detailed configuration guidance, see the [English guide](docs/index_en.md), [Indonesian guide](docs/index_id.md), and [Chinese guide](docs/index_zh.md).
 

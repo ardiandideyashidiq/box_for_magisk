@@ -10,35 +10,26 @@ If you have no idea how to configure this module, you may need applications such
 - This module supports direct updates through `Magisk/KernelSU Manager`; updates take effect without rebooting the device.
 
 ### Kernel Updates
-This module includes the following kernels:
-- [clash](https://github.com/Dreamacro/clash) (the master branch has been deleted)
-- [clash.meta](https://github.com/MetaCubeX/Clash.Meta) (archived; branches have changed, but the content is still available)
-- [sing-box](https://github.com/SagerNet/sing-box)
-- [v2ray-core](https://github.com/v2fly/v2ray-core)
-- [Xray-core](https://github.com/XTLS/Xray-core)
-
-Set `bin_name` in `settings.ini` to the core you want to use: `clash`, `sing-box`, `xray`, `v2fly`, or `hysteria` (the default is `clash`). For Clash, `xclash_option` selects `mihomo` (the default) or `premium`.
-
-Each core runs from `/data/adb/box/bin/${bin_name}`. Its configuration is in the matching directory under `/data/adb/box`: for example, `clash/config.yaml`, `sing-box/config.json`, or `hysteria/config.yaml`. Edit core configurations only while BFM is stopped, and keep their listener ports consistent with `tproxy_port` (`9898`) and `redir_port` (`9797`) in `settings.ini`.
+This module uses one kernel: [mihomo](https://github.com/MetaCubeX/mihomo) (clash). It runs from `/data/adb/box/bin/clash` (a symlink to `/data/adb/box/bin/xclash/mihomo`), with its configuration at `/data/adb/box/clash/config.yaml`. Edit the configuration only while BFM is stopped, and keep the listener ports consistent with `tproxy_port` (`9898`) and `redir_port` (`9797`) in `settings.ini`.
 
 Make sure you are connected to the internet and run the following command to update the kernel file:
 
 ```shell
-# Update the selected kernel, based on `${bin_name}`.
+# Update the mihomo kernel.
 su -c /data/adb/box/scripts/box.tool upkernel
 ```
 
-If you selected `clash` or `sing-box`, you may also need to run the following command to install the control panel:
+You may also need to run the following command to install the control panel:
 
 ```shell
-# Update the control panel for `clash`/`sing-box`.
+# Update the clash control panel.
 su -c /data/adb/box/scripts/box.tool upxui
 ```
 
 Alternatively, you can update everything at once, although this may use more storage than necessary.
 
 ```shell
-# Update all files, including various kernel types.
+# Update all files (kernel, GeoX, subscription, control panel).
 su -c /data/adb/box/scripts/box.tool all
 ```
 
@@ -47,16 +38,15 @@ su -c /data/adb/box/scripts/box.tool all
 - You can start or stop BFM services in real time by enabling or disabling the module in Magisk/KernelSU Manager; no reboot is required. Starting the services may take a few seconds, while stopping them takes effect immediately.
 
 ### Core configuration
-- For information about selecting a core with `bin_name`, see **Kernel Updates**.
-- Customize each core's configuration file. The service checks it at startup; see `/data/adb/box/run/runs.log` for service logs.
-- **Tip:** `clash` and `sing-box` include scripts for transparent proxying. For further configuration, see the official documentation: [Clash](https://github.com/Dreamacro/clash/wiki/configuration) (the master branch has been deleted) and [sing-box](https://sing-box.sagernet.org/configuration/outbound).
+- Customize the clash configuration file at `/data/adb/box/clash/config.yaml`. The service checks it at startup; see `/data/adb/box/run/runs.log` for service logs.
+- **Tip:** For further configuration, see the official mihomo documentation: [mihomo](https://wiki.metacubex.one/en/).
 
 ### App, process, and interface filters
 - By default, BFM proxies traffic from all apps belonging to all Android users.
 - App filtering is configured in `/data/adb/box/package.list.cfg`, not `settings.ini`. Set `mode:blacklist` (the default) to proxy all apps except listed packages, or `mode:whitelist` to proxy only listed packages. Add one Android package name per line; an optional user ID can prefix a package (for example, `0:com.example.app`).
 - Process filtering uses numeric GIDs in `/data/adb/box/gid.list.cfg`. The `mode` in `package.list.cfg` also determines whether listed GIDs are excluded or included. Android's iptables does not match processes by PID.
 - Network-interface filters are in `/data/adb/box/ap.list.cfg`: `allow <prefix>` includes an interface and `ignore <prefix>` excludes it. The default allow-list includes `ap+`, `wlan+`, `rndis+`, `swlan+`, `ncm+`, and `eth+`; add an `ignore` entry to exclude an interface.
-- Set `network_mode` in `settings.ini` to `tun` to route TCP and UDP through an auto-routed TUN interface. TUN mode is supported by `clash` and `sing-box`.
+- Set `network_mode` in `settings.ini` to `tun` to route TCP and UDP through an auto-routed TUN interface.
 > **Note:** If package or GID filters, or an `ignore` interface rule, are configured while Clash uses fake-IP mode, BFM switches to redir-host at startup for supported network modes.
 
 ### Change BFM's network mode
@@ -66,7 +56,7 @@ su -c /data/adb/box/scripts/box.tool all
 - `mixed`: redirect TCP and route UDP through TUN.
 - `enhance`: redirect TCP and TPROXY UDP.
 - `tun`: route TCP and UDP through an auto-routed TUN interface.
-- Mode support depends on the selected core: `xray` and `v2fly` require `tproxy`; `hysteria` supports `redirect`, `tproxy`, and `enhance`. `clash` and `sing-box` support modes allowed by their configurations.
+- All five modes are supported by the mihomo core.
 - Save the configuration file, then restart the BFM service or reboot the device for the change to take effect.
 
 ### Bypass the transparent proxy on Wi-Fi or hotspots
@@ -77,7 +67,7 @@ su -c /data/adb/box/scripts/box.tool all
 
 ### Schedule automatic Geo and subscription updates
 - Edit `/data/adb/box/settings.ini` and set `run_crontab="true"`.
-- Set `update_geo="true"` and/or `update_subscription="true"` to enable the updates you want. The `subs` command documents subscription updates for `clash` only.
+- Set `update_geo="true"` and/or `update_subscription="true"` to enable the updates you want. The `subs` command updates the clash subscription.
 - Set `interva_update` to your preferred cron schedule. The default is `0 0,6,12,18 * * *` (four times a day), not `@daily`.
 - Optional custom cron tasks can be added to `/data/adb/box/crontab.cfg`.
 - Save the changes to the configuration file.

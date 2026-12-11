@@ -1,12 +1,12 @@
 # Box for Root (BFR) — agent notes
 
-Magisk/KernelSU/APatch module that runs a transparent proxy core (clash/mihomo, sing-box, xray, v2fly, hysteria) on rooted Android. Almost everything is shell; there is no compiled code, test suite, linter, or formatter in this repo.
+Magisk/KernelSU/APatch module that runs the clash (mihomo) transparent proxy core on rooted Android. **Clash-only since v2.0.0**: sing-box/xray/v2fly/hysteria support was removed (clean-break `settings.ini` — no `bin_name`/`bin_list`/`xclash_option`; the out-of-scope BFR Manager APK still expects the old keys). Almost everything is shell; there is no compiled code, test suite, linter, or formatter in this repo.
 
 ## Layout: two trees with different lives
 
 - Repo/module root (`customize.sh`, `module.prop`, `META-INF/`, `sbfr`, `box_service.sh`, `uninstall.sh`, `action.sh`, `webroot/`) is the flashable module. `customize.sh` runs at install with `SKIPUNZIP=1` and extracts manually.
 - `box/` in the repo is a *payload template*: on install it is moved to `/data/adb/box/` (persistent across module updates, unlike the module dir `/data/adb/modules/box_for_root`). Templates in `box/*/config.*` are placeholders ("Please enter or replace..."), not working configs.
-- Proxy-core binaries are **not in the repo**. They are downloaded on-device into `/data/adb/box/bin/` (`yq`, `curl`, `sing-box`, `xray`, `v2fly`, `hysteria`, and `xclash/{mihomo,premium}`; `bin/clash` is a symlink to the one chosen by `xclash_option` in `settings.ini`). `box.tool upkernel|upyq|upcurl|upxui` downloads/updates them.
+- The proxy-core binary is **not in the repo**. Mihomo is downloaded on-device into `/data/adb/box/bin/xclash/mihomo` (`bin/clash` is a symlink to it; `box.service:xclash()` maintains the link), alongside helpers `yq`/`curl` in `box/bin/`. `box.tool upkernel|upyq|upcurl|upxui` downloads/updates them. Offline zips bundle the same files (see Build).
 
 ## Build
 
@@ -16,7 +16,7 @@ unzip -l box_for_root-*.zip   # sanity-check contents
 ```
 
 - `./build.sh <name>.zip` accepts an explicit output name (used for per-arch offline zips). Anything not in that exclusion list ships in the zip — including stray root files. Keep this in mind when adding files.
-- Offline per-arch builds: `offline/fetch-binaries.sh <arm64|armv7|x86_64>` downloads the pinned cores/helpers in `offline/versions.env` (same upstream assets `box.tool` uses) into `box/bin/` (+ dashboard/GeoX), writing a `box/bin/.offline` version/SHA-256 manifest. Fetched files are `.gitignore`d — never commit them; `release.yml`'s `offline` input fetches per arch, builds `box_for_root-<version>-<arch>.zip`, then `git clean`s. `customize.sh` detects `.offline` and skips the mirror/download prompts. The plain online zip stays the `update.json` target.
+- Offline per-arch builds: `offline/fetch-binaries.sh <arm64|armv7|x86_64>` downloads the pinned mihomo/helpers in `offline/versions.env` (same upstream assets `box.tool` uses) into `box/bin/` (+ dashboard/GeoX), writing a `box/bin/.offline` version/SHA-256 manifest. Fetched files are `.gitignore`d — never commit them; `release.yml`'s `offline` input fetches per arch, builds `box_for_root-<version>-<arch>.zip`, then `git clean`s. `customize.sh` detects `.offline` and skips the mirror/download prompts. The plain online zip stays the `update.json` target.
 - Version source of truth is `module.prop` (`version=`, `versionCode=`). Don't hand-bump for a release: `.github/workflows/release.yml` (manual `workflow_dispatch` with tag/branch/changelog inputs) rewrites `module.prop`, `update.json` (`versionCode` = `YYYYMMDD`), and `CHANGELOG.md`, force-pushes, runs `./build.sh`, and creates the GitHub release. `debug.yml` on push to `master` rewrites version to `<version>(<short-hash>)` in CI only; a commit message containing `[ci]` additionally builds a prerelease zip + Telegram upload.
 
 ## Verification (no tests exist)
@@ -37,13 +37,13 @@ bash -n box/scripts/* box/settings.ini customize.sh sbfr box_service.sh action.s
 
 ## `box/settings.ini` is executable code, not just config
 
-- It is *sourced* by every script in `box/scripts/`. It defines the shared variables (`bin_name`, `network_mode`, `tproxy_port=9898`, `redir_port=9797`, …) and the `log()`/`notify()` helpers everything else calls. Renaming a variable breaks all scripts.
+- It is *sourced* by every script in `box/scripts/`. It defines the shared variables (`network_mode`, `tproxy_port=9898`, `redir_port=9797`, `clash_config`, …) and the `log()`/`notify()` helpers everything else calls. Renaming a variable breaks all scripts.
 - Sourcing it has side effects: it creates `ap.list.cfg`/`gid.list.cfg`/`package.list.cfg` if missing (and parses them into `ap_list`, `ignore_out_list`, `gid_list`, `packages_list`, `proxy_mode`).
 - A syntax error in it is fatal everywhere: each script starts with `/system/bin/sh -n /data/adb/box/settings.ini` and aborts to `/data/adb/box/run/settings_err.log`. Keep values quoted/shell-safe.
 
 ## Runtime flow and entry points
 
-- Boot: `box_service.sh` (copied by `customize.sh` to `/data/adb/service.d/`, or `/data/adb/ksu/service.d/` when KSU versionCode < 10683) waits for `init.svc.bootanim=stopped`, then runs `box/scripts/start.sh` → `box.service start`, then `box.iptables enable`, then starts `inotifyd` watchers. Note `start.sh`'s initial iptables-enable poll only checks `clash|xray|sing-box|v2fly` via `pidof` (not `hysteria`).
+- Boot: `box_service.sh` (copied by `customize.sh` to `/data/adb/service.d/`, or `/data/adb/ksu/service.d/` when KSU versionCode < 10683) waits for `init.svc.bootanim=stopped`, then runs `box/scripts/start.sh` → `box.service start`, then `box.iptables enable`, then starts `inotifyd` watchers. `start.sh`'s initial iptables-enable poll checks `pidof clash`.
 - Watchers started by `start.sh`: `box.inotify` on the module dir (responds to the manager's `disable` file appearing/vanishing by starting/stopping service+iptables), `net.inotify` on `/data/misc/net` (refreshes anti-loopback rules), `ctr.inotify` on `/data/misc/net/rt_tables` (Wi-Fi/SSID network-state service control, gated by `enable_network_service_control`; it `source`s `ctr.utils`).
 - Start/stop order matters and is duplicated in `sbfr`, `action.sh`, and `start.sh`: **start = `box.service start` then `box.iptables enable`; stop = `box.iptables disable` then `box.service stop`**. `box.service restart` uses `iptables disable` + stop, start + `iptables renew`.
 - CLI: `/dev/sbfr` (symlink to module's `system/bin/sbfr`, created in `customize.sh`) wraps `start|stop|s <box.service args>|i <box.iptables args>|t <box.tool args>|u|x|r` (the last three POST to the clash API on `127.0.0.1:9090`). `action.sh` is the manager action button: toggles based on whether the PID in `/data/adb/box/run/box.pid` is alive.
@@ -54,14 +54,14 @@ bash -n box/scripts/* box/settings.ini customize.sh sbfr box_service.sh action.s
 
 Expect the service to rewrite files on every start — don't treat on-device configs as read-only templates:
 
-- `box.service:prepare_clash/prepare_singbox` injects/syncs inbounds and ports from `settings.ini` (`tproxy_port` 9898, `redir_port` 9797), adds `external-controller: 0.0.0.0:9090`/`external-ui`/`tun:` blocks if absent, sets TUN `include/exclude-package` from `package.list.cfg`, and flips clash `enhanced-mode: fake-ip` → `redir-host` when package/GID/interface filters are configured in non-TUN modes.
-- `box.service`/`box.iptables` **force `network_mode` in `settings.ini` via `sed`**: xray/v2fly → `tproxy` only; hysteria → `redirect|tproxy|enhance`. Valid modes overall: `redirect|tproxy|mixed|enhance|tun` (support per core, see `README.md`).
+- `box.service:prepare_clash` injects/syncs listeners and ports from `settings.ini` (`tproxy_port` 9898, `redir_port` 9797), adds `external-controller: 0.0.0.0:9090`/`external-ui`/`tun:` blocks if absent, sets TUN `include/exclude-package` from `package.list.cfg`, and flips clash `enhanced-mode: fake-ip` → `redir-host` when package/GID/interface filters are configured in non-TUN modes.
+- All five `network_mode` values (`redirect|tproxy|mixed|enhance|tun`) are clash-supported; nothing rewrites `network_mode` anymore (the old per-core `sed` coercion died with the other cores). On update, `customize.sh` deletes leftover `/data/adb/box/{sing-box,xray,v2fly,hysteria}` dirs/binaries and `bin/xclash/premium`.
 - `box.service:box_ownership` `chown`s `box_user_group` (`root:net_admin`, or `0:3005`) over `/data/adb/box` and `chmod 6755`s the core binary on each start.
 - `box.iptables` has two near-duplicate enable/disable implementations: the `redirect|mixed|tproxy|enhance` branch and the `tun` (else) branch — changes to rule logic usually must be mirrored in both.
 
 ## Installer (`customize.sh`) quirks
 
-- Interactive volume-key prompts (`getevent`): download-mirror (ghfast) prompt defaults to *enabled* after 10s no input; per-binary download prompts default to enabled only for `clash`, disabled for others. Per-binary downloads are delegated to `box.tool` (`upyq`/`upcurl`/`all <bin>`).
+- Interactive volume-key prompts (`getevent`): download-mirror (ghfast) prompt defaults to *enabled* after 10s no input; per-binary download prompts default to enabled only for `clash`, disabled for others. Per-binary downloads are delegated to `box.tool` (`upyq`/`upcurl`/`all`).
 - Update path: existing `/data/adb/box/*` is moved to a temp backup inside `/data/adb/box/`, new payload overlaid, then core configs, missing kernels, `run/`, `ap.list.cfg`, `crontab.cfg`, `package.list.cfg` restored. `settings.ini` restore is **whitelist-only** — the `keys=` list in `restore_ini()`; adding a setting that must survive updates means adding it there too. (`gid.list.cfg` is notably not in the restore list.)
 - `webroot/` is excluded from the first unzip and extracted near the end; `webroot/index.html` just redirects to `http://127.0.0.1:9090/ui/`. `box.service` calls `box.tool webroot` on KSU (`ksud` present).
 - `SKIPUNZIP=1`, `LATESTARTSERVICE=true`, `PROPFILE=true`. `META-INF/.../update-binary` only handles the Magisk path (sources `util_functions.sh`, requires Magisk >= 20.4); KSU/APatch use their own installers running `customize.sh`.
