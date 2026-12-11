@@ -10,26 +10,21 @@ If you have no idea how to configure this module, you may need applications such
 - This module supports direct updates through `Magisk/KernelSU Manager`; updates take effect without rebooting the device.
 
 ### Kernel Updates
-This module uses one kernel: [mihomo](https://github.com/MetaCubeX/mihomo) (clash). It runs from `/data/adb/box/bin/clash` (a symlink to `/data/adb/box/bin/xclash/mihomo`), with its configuration at `/data/adb/box/clash/config.yaml`. Edit the configuration only while BFM is stopped, and keep the listener ports consistent with `tproxy_port` (`9898`) and `redir_port` (`9797`) in `settings.ini`.
+This module uses one kernel: [meow](https://github.com/meow-rs/meow-rs) (clash). It runs from `/data/adb/box/bin/clash` (a symlink to `/data/adb/box/bin/xclash/meow`), with its configuration at `/data/adb/box/clash/config.yaml`. Edit the configuration only while BFM is stopped, and keep the listener ports consistent with `tproxy_port` (`9898`) and `redir_port` (`9797`) in `settings.ini`.
 
 Make sure you are connected to the internet and run the following command to update the kernel file:
 
 ```shell
-# Update the mihomo kernel.
+# Update the meow kernel.
 su -c /data/adb/box/scripts/box.tool upkernel
 ```
 
-You may also need to run the following command to install the control panel:
-
-```shell
-# Update the clash control panel.
-su -c /data/adb/box/scripts/box.tool upxui
-```
+Meow serves its built-in dashboard at `http://127.0.0.1:9090/ui` — no separate dashboard install is needed.
 
 Alternatively, you can update everything at once, although this may use more storage than necessary.
 
 ```shell
-# Update all files (kernel, GeoX, subscription, control panel).
+# Update all files (kernel, GeoX, subscription).
 su -c /data/adb/box/scripts/box.tool all
 ```
 
@@ -39,7 +34,7 @@ su -c /data/adb/box/scripts/box.tool all
 
 ### Core configuration
 - Customize the clash configuration file at `/data/adb/box/clash/config.yaml`. The service checks it at startup; see `/data/adb/box/run/runs.log` for service logs.
-- **Tip:** For further configuration, see the official mihomo documentation: [mihomo](https://wiki.metacubex.one/en/).
+- **Tip:** For further configuration, see the official meow documentation: [meow](https://meow-rs.github.io/meow-rs/).
 
 ### App, process, and interface filters
 - By default, BFM proxies traffic from all apps belonging to all Android users.
@@ -56,7 +51,7 @@ su -c /data/adb/box/scripts/box.tool all
 - `mixed`: redirect TCP and route UDP through TUN.
 - `enhance`: redirect TCP and TPROXY UDP.
 - `tun`: route TCP and UDP through an auto-routed TUN interface.
-- All five modes are supported by the mihomo core.
+- All five modes are supported by the meow core.
 - Save the configuration file, then restart the BFM service or reboot the device for the change to take effect.
 
 ### Bypass the transparent proxy on Wi-Fi or hotspots
@@ -137,7 +132,7 @@ Run the following commands to view additional usage instructions:
 
 ```shell
   su -c /data/adb/box/scripts/box.tool
-  # usage: {check|memcg|cpuset|blkio|bond0|bond1|geosub|geox|subs|upkernel|upxui|upyq|upcurl|reload|webroot|all}
+  # usage: {check|memcg|cpuset|blkio|bond0|bond1|geosub|geox|subs|upkernel|upyq|upcurl|reload|webroot|all}
   su -c /data/adb/box/scripts/box.service
   # usage: $0 {start|stop|restart|status|cron|kcron}
   su -c /data/adb/box/scripts/box.iptables

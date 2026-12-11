@@ -18,10 +18,10 @@
 </div>
 
 ## Introduction
-`Box for Root` (BFR) is a [Magisk](https://github.com/topjohnwu/Magisk), [KernelSU](https://github.com/tiann/KernelSU), and [APatch](https://github.com/bmax121/APatch) module for running transparent proxies on rooted Android devices. It runs the Clash/Mihomo core only.
+`Box for Root` (BFR) is a [Magisk](https://github.com/topjohnwu/Magisk), [KernelSU](https://github.com/tiann/KernelSU), and [APatch](https://github.com/bmax121/APatch) module for running transparent proxies on rooted Android devices. It runs the meow-rs core (a Rust, mihomo-compatible clash kernel) only.
 
 ## Features
-- Five network modes for the Mihomo core, with configurable app and process filtering.
+- Five network modes for the meow core, with configurable app and process filtering.
 - Automatic service start after boot and service control from the manager or command line.
 - Optional network-state controls, scheduled updates, and cgroup resource limits.
 
@@ -32,7 +32,7 @@ The installer offers interactive options for download acceleration and proxy-cor
 
 ### Offline installation (per-arch assets)
 
-Release assets also include per-architecture offline builds — `box_for_root-<version>-arm64.zip`, `-armv7.zip`, and `-x86_64.zip` — which bundle the mihomo core, `yq`, `curl`, the zashboard dashboard, and GeoIP/GeoSite data, so installation needs no network. Pick the asset matching your device (`arm64-v8a` → `-arm64`, `armeabi-v7a` → `-armv7`, `x86_64` emulator → `-x86_64`) and install it from the manager as usual; the installer detects the bundled binaries and skips all download prompts. The plain `box_for_root-<version>.zip` remains the online installer and is what in-manager online updates use. Your own subscription/config still needs network at runtime, as before. The bundled core version is pinned in `offline/versions.env` (maintainers: see `offline/README.md`); each offline zip contains a `box/bin/.offline` manifest with the bundled versions and SHA-256 hashes.
+Release assets also include per-architecture offline builds — `box_for_root-<version>-arm64.zip`, `-armv7.zip`, and `-x86_64.zip` — which bundle the meow core, `yq`, `curl`, and GeoIP/GeoSite data (the dashboard is meow's built-in UI at `:9090/ui`, so no separate dashboard payload is included), so installation needs no network. Pick the asset matching your device (`arm64-v8a` → `-arm64`, `armeabi-v7a` → `-armv7`, `x86_64` emulator → `-x86_64`) and install it from the manager as usual; the installer detects the bundled binaries and skips all download prompts. The plain `box_for_root-<version>.zip` remains the online installer and is what in-manager online updates use. Your own subscription/config still needs network at runtime, as before. The bundled core version is pinned in `offline/versions.env` (maintainers: see `offline/README.md`); each offline zip contains a `box/bin/.offline` manifest with the bundled versions and SHA-256 hashes.
 
 ## Apk Manager
 You can use the **BFR Manager** app (optional) to manage Box for Root on your device.
@@ -45,7 +45,7 @@ You can use the **BFR Manager** app (optional) to manage Box for Root on your de
 - Main settings: `/data/adb/box/settings.ini`
 - Runtime logs and state: `/data/adb/box/run`
 
-The core is Mihomo (`clash`): its executable is `/data/adb/box/bin/clash` (a symlink to `/data/adb/box/bin/xclash/mihomo`), and its configuration is `/data/adb/box/clash/config.yaml`. Edit the configuration only while BFR is stopped, and keep its proxy listener ports consistent with `settings.ini`.
+The core is meow (`clash`): its executable is `/data/adb/box/bin/clash` (a symlink to `/data/adb/box/bin/xclash/meow`), and its configuration is `/data/adb/box/clash/config.yaml`. Edit the configuration only while BFR is stopped, and keep its proxy listener ports consistent with `settings.ini`.
 
 ### Network modes
 Set `network_mode` in `settings.ini` to one of the following:
@@ -58,7 +58,7 @@ Set `network_mode` in `settings.ini` to one of the following:
 | `enhance` | Redirect TCP and TProxy UDP |
 | `tun` | Route TCP and UDP through an auto-routed TUN interface |
 
-All five modes are supported by the Mihomo core. `tun` requires a `tun:` block in the clash configuration (BFR adds one automatically on start when missing).
+All five modes are supported by the meow core. `tun` requires a `tun:` block in the clash configuration (BFR adds one automatically on start when missing). Note: meow does not implement TUIC/SSH proxy types or AmneziaWG options, and GeoSite data must be `geosite.mrs` (`.dat` files from previous mihomo installs are removed on update).
 
 ### App, process, and interface filters
 - `/data/adb/box/package.list.cfg` controls app filtering. Choose `mode:blacklist` (the default) to proxy all apps except listed packages, or `mode:whitelist` to proxy only listed packages. Add one Android package name per line; a user ID can optionally prefix a package (for example, `0:com.example.app`).
@@ -97,7 +97,7 @@ Run `box.tool help` to see all available commands:
 su -c /data/adb/box/scripts/box.tool help
 ```
 
-Commands include `check`, `geosub`, `geox`, `subs`, `upkernel`, `upxui`, `upyq`, `upcurl`, `reload`, `webroot`, `memcg`, `cpuset`, `blkio`, `bond0`, `bond1`, and `all`. Service commands are `start`, `stop`, `restart`, `status`, `cron`, and `kcron`; firewall commands are `enable`, `disable`, and `renew`.
+Commands include `check`, `geosub`, `geox`, `subs`, `upkernel`, `upyq`, `upcurl`, `reload`, `webroot`, `memcg`, `cpuset`, `blkio`, `bond0`, `bond1`, and `all`. Service commands are `start`, `stop`, `restart`, `status`, `cron`, and `kcron`; firewall commands are `enable`, `disable`, and `renew`.
 
 Logs are stored in `/data/adb/box/run`. For more detailed configuration guidance, see the [English guide](docs/index_en.md), [Indonesian guide](docs/index_id.md), and [Chinese guide](docs/index_zh.md).
 

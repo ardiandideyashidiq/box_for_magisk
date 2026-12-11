@@ -10,27 +10,22 @@
 - Модуль можно обновлять непосредственно через `Magisk/KernelSU Manager`; обновления вступают в силу без перезагрузки устройства.
 
 ### Обновление ядер
-Этот модуль использует одно ядро: [mihomo](https://github.com/MetaCubeX/mihomo) (clash).
-Ядро запускается как `/data/adb/box/bin/clash` (сим-ссылка на `/data/adb/box/bin/xclash/mihomo`). Его конфигурация находится в `/data/adb/box/clash/config.yaml`. Редактируйте конфигурацию только при остановленном BFM. Порты прослушивания должны соответствовать параметрам `tproxy_port` (`9898`) и `redir_port` (`9797`) в `settings.ini`.
+Этот модуль использует одно ядро: [meow](https://github.com/meow-rs/meow-rs) (clash).
+Ядро запускается как `/data/adb/box/bin/clash` (сим-ссылка на `/data/adb/box/bin/xclash/meow`). Его конфигурация находится в `/data/adb/box/clash/config.yaml`. Редактируйте конфигурацию только при остановленном BFM. Порты прослушивания должны соответствовать параметрам `tproxy_port` (`9898`) и `redir_port` (`9797`) в `settings.ini`.
 
 Убедитесь, что вы подключены к интернету, и выполните следующую команду для обновления файла ядра:
 
 ```shell
-# Обновить ядро mihomo.
+# Обновить ядро meow.
 su -c /data/adb/box/scripts/box.tool upkernel
 ```
 
-Для установки панели управления также может потребоваться выполнить следующую команду:
-
-```shell
-# Обновить панель управления для clash.
-su -c /data/adb/box/scripts/box.tool upxui
-```
+Meow предоставляет встроенную панель управления по адресу `http://127.0.0.1:9090/ui` — отдельная установка не нужна.
 
 Кроме того, можно обновить все файлы сразу, хотя это может занять больше места, чем необходимо:
 
 ```shell
-# Обновить все файлы (ядро, GeoX, подписку, панель управления).
+# Обновить все файлы (ядро, GeoX и подписку).
 su -c /data/adb/box/scripts/box.tool all
 ```
 
@@ -38,9 +33,9 @@ su -c /data/adb/box/scripts/box.tool all
 **Основные сервисы модуля далее именуются BFM.**
 - Вы можете запускать и останавливать BFM, включая или отключая модуль в приложении Magisk/KernelSU Manager, без перезагрузки устройства. Запуск сервиса может занять несколько секунд, а остановка вступает в силу немедленно.
 ### Конфигурация ядра
-- Об обновлении ядра mihomo см. раздел **Обновление ядер**.
+- Об обновлении ядра meow см. раздел **Обновление ядер**.
 - Настройте файл конфигурации clash. Скрипт проверит корректность настроек и сохранит результаты в `/data/adb/box/run/runs.log`.
-- **Совет:** Дополнительные сведения см. в официальной документации mihomo: [mihomo](https://wiki.metacubex.one/en/).
+- **Совет:** Дополнительные сведения см. в официальной документации meow: [meow](https://meow-rs.github.io/meow-rs/).
 
 ### Фильтрация приложений, процессов и сетевых интерфейсов
 - По умолчанию BFM проксирует трафик всех приложений всех пользователей Android.
@@ -57,7 +52,7 @@ su -c /data/adb/box/scripts/box.tool all
 - `mixed`: TCP перенаправляется, UDP направляется через TUN.
 - `enhance`: TCP перенаправляется, UDP обрабатывается через TPROXY.
 - `tun`: TCP и UDP направляются через автоматически маршрутизируемый интерфейс TUN.
-- Все пять режимов поддерживаются ядром mihomo.
+- Все пять режимов поддерживаются ядром meow.
 - Сохраните файл конфигурации, затем перезапустите службу BFM или устройство, чтобы изменения вступили в силу.
 
 ### Обход прозрачного прокси при подключении к Wi-Fi или точке доступа в BFM
@@ -137,7 +132,7 @@ su -c /data/adb/box/scripts/box.tool all
 
 ```shell
   su -c /data/adb/box/scripts/box.tool
-  # использование: {check|memcg|cpuset|blkio|bond0|bond1|geosub|geox|subs|upkernel|upxui|upyq|upcurl|reload|webroot|all}
+  # использование: {check|memcg|cpuset|blkio|bond0|bond1|geosub|geox|subs|upkernel|upyq|upcurl|reload|webroot|all}
   su -c /data/adb/box/scripts/box.service
   # использование: $0 {start|stop|restart|status|cron|kcron}
   su -c /data/adb/box/scripts/box.iptables

@@ -13,17 +13,14 @@
 • 此模块支持通过 `Magisk/APatch/KernelSU 管理器`直接更新，更新后无需重启设备即可生效。
 
 ### 内核更新
-此模块仅使用一个内核：[mihomo](https://github.com/MetaCubeX/mihomo)（clash）。
-该内核运行于 `/data/adb/box/bin/clash`（指向 `/data/adb/box/bin/xclash/mihomo` 的符号链接）。其配置文件位于 `/data/adb/box/clash/config.yaml`。请仅在 BFR 停止时编辑内核配置，并确保监听端口与 `settings.ini` 中的 `tproxy_port`（`9898`）和 `redir_port`（`9797`）一致。
+此模块仅使用一个内核：[meow](https://github.com/meow-rs/meow-rs)（clash）。
+该内核运行于 `/data/adb/box/bin/clash`（指向 `/data/adb/box/bin/xclash/meow` 的符号链接）。其配置文件位于 `/data/adb/box/clash/config.yaml`。请仅在 BFR 停止时编辑内核配置，并确保监听端口与 `settings.ini` 中的 `tproxy_port`（`9898`）和 `redir_port`（`9797`）一致。
 请确保连接互联网后执行以下命令以更新内核文件：
 ```shell
 su -c /data/adb/box/scripts/box.tool upkernel
 ```
 
-如果您需要使用控制面板（dashboard），还需执行以下命令：
-```shell
-su -c /data/adb/box/scripts/box.tool upxui
-```
+Meow 内置了 Web 界面，访问 `http://127.0.0.1:9090/ui` 即可，无需单独安装面板。
 
 也可以执行以下命令一次性更新所有文件（这可能会占用更多存储空间）：
 ```shell
@@ -35,9 +32,9 @@ su -c /data/adb/box/scripts/box.tool all
 您可以通过 Magisk/KernelSU 管理器启用或停用模块，从而实时启动或停止 BFR 服务，无需重启设备。服务启动可能需要几秒钟，停止则会立即生效。
 
 ### 核心配置
-• 有关更新 mihomo 内核的信息，请参见“内核更新”部分。  
+• 有关更新 meow 内核的信息，请参见“内核更新”部分。  
 • 请根据需要自定义 clash 配置文件。脚本会检查配置是否有效，并将检查结果保存在 `/data/adb/box/run/runs.log`。  
-• **提示：**更多配置说明请参阅 mihomo 官方文档：[mihomo](https://wiki.metacubex.one/en/)。
+• **提示：**更多配置说明请参阅 meow 官方文档：[meow](https://meow-rs.github.io/meow-rs/)。
 
 ### 应用、进程和网络接口过滤
 • 默认情况下，BFR 会代理所有 Android 用户的所有应用流量。  
@@ -61,7 +58,7 @@ su -c /data/adb/box/scripts/box.tool all
 • `mixed`：重定向 TCP，通过 TUN 转发 UDP。  
 • `enhance`：重定向 TCP，使用 TPROXY 代理 UDP。  
 • `tun`：通过自动路由的 TUN 接口代理 TCP 和 UDP。  
-• 五种模式均由 mihomo 内核支持。
+• 五种模式均由 meow 内核支持。
 
 ### 配置网络接口过滤
 • 默认情况下，BFR 会透明代理 `localhost` 和热点流量（包括 USB 网络共享）。  
@@ -119,7 +116,7 @@ su -c /data/adb/box/scripts/box.tool geox
 运行以下命令可查看其他使用说明：
 ```shell
 su -c /data/adb/box/scripts/box.tool
-# usage: {check|memcg|cpuset|blkio|bond0|bond1|geosub|geox|subs|upkernel|upxui|upyq|upcurl|reload|webroot|all}
+# usage: {check|memcg|cpuset|blkio|bond0|bond1|geosub|geox|subs|upkernel|upyq|upcurl|reload|webroot|all}
 su -c /data/adb/box/scripts/box.service
 # usage: $0 {start|stop|restart|status|cron|kcron}
 su -c /data/adb/box/scripts/box.iptables

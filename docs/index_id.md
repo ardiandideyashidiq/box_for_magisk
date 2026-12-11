@@ -13,26 +13,22 @@ Jika Anda benar-benar tidak tahu cara mengonfigurasi modul ini, Anda mungkin mem
 • Modul ini mendukung pembaruan langsung melalui `Magisk/APatch/KernelSU Manager`, dan pembaruan akan berlaku tanpa perlu memulai ulang perangkat.  
 
 ### Pembaruan Kernel
-Modul ini menggunakan satu kernel: [mihomo](https://github.com/MetaCubeX/mihomo) (clash).
-Core yang digunakan adalah mihomo (clash), dijalankan dari `/data/adb/box/bin/clash` (symlink ke `/data/adb/box/bin/xclash/mihomo`).
+Modul ini menggunakan satu kernel: [meow](https://github.com/meow-rs/meow-rs) (clash).
+Core yang digunakan adalah meow (clash), dijalankan dari `/data/adb/box/bin/clash` (symlink ke `/data/adb/box/bin/xclash/meow`).
 
 File konfigurasinya berada di `/data/adb/box/clash/config.yaml`. Edit konfigurasi hanya saat BFR berhenti, dan sesuaikan port listener dengan `tproxy_port` (`9898`) serta `redir_port` (`9797`) di `settings.ini`.
 
 Pastikan Anda terhubung ke internet dan jalankan perintah berikut untuk memperbarui file kernel:  
 ```shell
-# perbarui kernel mihomo
+# perbarui kernel meow
 su -c /data/adb/box/scripts/box.tool upkernel
 ```
 
-Anda mungkin juga perlu menjalankan perintah berikut untuk memasang panel kontrol (dashboard):  
-```shell
-# Perbarui panel admin clash
-su -c /data/adb/box/scripts/box.tool upxui
-```
+Meow menyajikan dashboard bawaannya di `http://127.0.0.1:9090/ui` — tidak perlu memasang dashboard terpisah.
 
 Sebagai alternatif, Anda dapat memperbarui semuanya sekaligus, meskipun cara ini mungkin menggunakan ruang penyimpanan lebih banyak dari yang diperlukan:  
 ```shell
-# Perbarui semua file (kernel, GeoX, langganan, dan panel kontrol)
+# Perbarui semua file (kernel, GeoX, dan langganan)
 su -c /data/adb/box/scripts/box.tool all
 ```
 
@@ -41,9 +37,9 @@ su -c /data/adb/box/scripts/box.tool all
 • Anda dapat memulai atau menghentikan layanan BFR secara langsung dengan mengaktifkan atau menonaktifkan modul melalui aplikasi Magisk/KernelSU Manager, tanpa perlu memulai ulang perangkat. Layanan mungkin memerlukan beberapa detik untuk dimulai, sedangkan penghentian berlaku seketika.
 
 ### Konfigurasi core
-• Lihat bagian **Pembaruan Kernel** untuk memperbarui core mihomo.   
+• Lihat bagian **Pembaruan Kernel** untuk memperbarui core meow.   
 • Sesuaikan file konfigurasi clash sesuai kebutuhan. Skrip akan memeriksa validitas konfigurasi, dan hasilnya disimpan di `/data/adb/box/run/runs.log`.   
-• **Tips:** Untuk konfigurasi lebih lanjut, lihat dokumentasi resmi mihomo: [mihomo](https://wiki.metacubex.one/en/).  
+• **Tips:** Untuk konfigurasi lebih lanjut, lihat dokumentasi resmi meow: [meow](https://meow-rs.github.io/meow-rs/).  
 
 ### Memfilter aplikasi (daftar blokir/daftar izin)
 • Secara default, BFR mem-proxy lalu lintas dari semua aplikasi milik semua pengguna Android.   
@@ -66,7 +62,7 @@ su -c /data/adb/box/scripts/box.tool all
 • `mixed`: TCP menggunakan redirect dan UDP melalui TUN.  
 • `enhance`: TCP menggunakan redirect dan UDP menggunakan TPROXY.    
 • `tun`: TCP dan UDP melalui antarmuka TUN dengan rute otomatis.  
-• Kelima mode didukung oleh core mihomo.   
+• Kelima mode didukung oleh core meow.   
 
 ### Melewati proxy transparan saat menggunakan Wi-Fi atau hotspot
 • Filter antarmuka jaringan terdapat di `/data/adb/box/ap.list.cfg`. Format `allow <prefix>` menyertakan antarmuka, sedangkan `ignore <prefix>` mengecualikannya. Awalnya, daftar `allow` mencakup `ap+`, `wlan+`, `rndis+`, `swlan+`, `ncm+`, dan `eth+`.  
@@ -130,7 +126,7 @@ Jalankan perintah berikut untuk melihat petunjuk penggunaan lainnya:
 
 ```shell
   su -c /data/adb/box/scripts/box.tool
-  # usage: {check|memcg|cpuset|blkio|bond0|bond1|geosub|geox|subs|upkernel|upxui|upyq|upcurl|reload|webroot|all}
+  # usage: {check|memcg|cpuset|blkio|bond0|bond1|geosub|geox|subs|upkernel|upyq|upcurl|reload|webroot|all}
   su -c /data/adb/box/scripts/box.service
   # usage: $0 {start|stop|restart|status|cron|kcron}
   su -c /data/adb/box/scripts/box.iptables
