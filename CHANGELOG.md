@@ -1,3 +1,8 @@
+#### Changelog v2.0.1 - 11-12-26
+- feat: clash-only mihomo build restored (offline per-arch installer bundles mihomo, dashboard and GeoIP/GeoSite)
+- feat: kernel pinned to mihomo v1.19.34 for offline builds
+- fix: webroot dashboard redirect and download retry hardening
+
 #### Changelog v1.11.0 - 11-12-26
 - feat: offline per-arch builds (arm64/armv7/x86_64) with prebuilt cores, yq, curl, dashboard and GeoIP/GeoSite
 - fix: installer skips download prompts when binaries are bundled

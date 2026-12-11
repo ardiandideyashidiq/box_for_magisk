@@ -1,6 +1,6 @@
 id=box_for_root
 name=Box for Magisk/KernelSU/APatch
-version=v1.11.0
+version=v2.0.1
 versionCode=20261211
 author=taamarin.t.me
 description=use clash (mihomo) for tunnel proxy on android device
