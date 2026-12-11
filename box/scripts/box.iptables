@@ -580,7 +580,32 @@ stop_tproxy() {
   fi
 }
 
+# QUIC (UDP/443) fast-fail: meow's UDP relay over trojan-ws outbounds accepts
+# flows but replies never return (verified on device), so browsers hang on
+# QUIC instead of falling back to TCP. REJECT in filter OUTPUT gives an
+# instant ICMP unreachable -> immediate TCP fallback. Meow's own traffic
+# (by uid/gid) is exempted so UDP-based outbounds on port 443 still work.
+reject_udp443() {
+  local ipt="$1"
+  ${ipt} -t filter -N BOX_UDP443 2>/dev/null
+  ${ipt} -t filter -F BOX_UDP443
+  ${ipt} -t filter -A BOX_UDP443 -m owner --uid-owner "${box_user}" --gid-owner "${box_group}" -j RETURN
+  ${ipt} -t filter -A BOX_UDP443 -p udp --dport 443 -j REJECT --reject-with icmp-port-unreachable
+  ${ipt} -t filter -C OUTPUT -j BOX_UDP443 2>/dev/null || ${ipt} -t filter -I OUTPUT 1 -j BOX_UDP443
+  [ "${ipt}" = "$IPV" ] && log Info "Rejecting UDP/443 (QUIC fast-fail to TCP)"
+}
+
+cleanup_udp443() {
+  local ipt="$1"
+  ${ipt} -t filter -D OUTPUT -j BOX_UDP443 2>/dev/null
+  ${ipt} -t filter -F BOX_UDP443 2>/dev/null
+  ${ipt} -t filter -X BOX_UDP443 2>/dev/null
+  return 0
+}
+
 cleanup_iptables() {
+  cleanup_udp443 "$IPV"
+  cleanup_udp443 "$IP6V"
   for iptables in "$IPV" "$IP6V"; do
     iptables="${iptables}" && {
       stop_redirect
@@ -605,6 +630,8 @@ if [[ "${network_mode}" == @(redirect|mixed|tproxy|enhance) ]]; then
 
       find_packages_uid
       cleanup_iptables
+      reject_udp443 "$IPV"
+      reject_udp443 "$IP6V"
 
       [ $1 = "renew" ] && log Warning "cleaning up iptables transparent proxy rules."
 
@@ -768,6 +795,8 @@ else
       }
 
       cleanup_iptables
+      reject_udp443 "$IPV"
+      reject_udp443 "$IP6V"
       probe_tun_device || log Error "tun device: (${tun_device}) not found"
       [ $1 = "renew" ] && log Warning "Cleaning up tun rules."
       iptables="$IPV"
