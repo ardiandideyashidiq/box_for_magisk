@@ -84,7 +84,19 @@ record curl "$CURL_VERSION" "$BIN/curl"
 
 if [ "${SKIP_GEO:-0}" != 1 ]; then
   download "https://github.com/MetaCubeX/meta-rules-dat/raw/release/country-lite.mmdb" "$ROOT/box/clash/Country.mmdb"
-  download "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/geosite.mrs" "$ROOT/box/clash/geosite.mrs"
+  # upstream ships geosite.mrs only inside BundleMRS.7z (no single-file asset)
+  download "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/BundleMRS.7z" "$TMP/BundleMRS.7z"
+  if command -v 7z >/dev/null; then
+    sevenz=7z
+  elif command -v 7za >/dev/null; then
+    sevenz=7za
+  else
+    echo "7z (p7zip) is required to extract geosite.mrs from BundleMRS.7z" >&2
+    exit 1
+  fi
+  mkdir -p "$TMP/mrs"
+  "$sevenz" e -y -o"$TMP/mrs" "$TMP/BundleMRS.7z" geosite.mrs >/dev/null
+  cp "$TMP/mrs/geosite.mrs" "$ROOT/box/clash/geosite.mrs"
 fi
 
 chmod 0755 "$BIN/yq" "$BIN/curl" "$BIN/xclash/meow"

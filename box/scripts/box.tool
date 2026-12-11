@@ -244,7 +244,8 @@ upgeox() {
   geoip_file="${box_dir}/clash/Country.mmdb"
   geoip_url="https://github.com/MetaCubeX/meta-rules-dat/raw/release/country-lite.mmdb"
   geosite_file="${box_dir}/clash/geosite.mrs"
-  geosite_url="https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/geosite.mrs"
+  # upstream ships geosite.mrs only inside BundleMRS.7z (no single-file asset)
+  geosite_url="https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/BundleMRS.7z"
 
   if [ "${update_geo}" = "true" ]; then
     log Info "clash daily updates GeoX → $(date)"
@@ -257,11 +258,32 @@ upgeox() {
       return 1
     fi
 
-    log Info "Downloading GeoSite file from: ${geosite_url}"
-    if upfile "${geosite_file}" "${geosite_url}"; then
-      log Info "GeoSite file updated: ${geosite_file}"
+    log Info "Downloading GeoSite bundle from: ${geosite_url}"
+    sevenz=""
+    for cand in 7z 7za /data/data/com.termux/files/usr/bin/7z; do
+      if command -v "${cand}" >/dev/null 2>&1 || [ -x "${cand}" ]; then
+        sevenz="${cand}"
+        break
+      fi
+    done
+    if [ -z "${sevenz}" ]; then
+      log Error "GeoSite update needs a 7z extractor (none found). Install p7zip (e.g. in Termux) or reinstall the offline zip to refresh geosite.mrs."
+      return 1
+    fi
+    geosite_bundle="${box_dir}/clash/BundleMRS.7z"
+    if upfile "${geosite_bundle}" "${geosite_url}"; then
+      mkdir -p "${box_dir}/clash/mrs_tmp"
+      if "${sevenz}" e -y -o"${box_dir}/clash/mrs_tmp" "${geosite_bundle}" geosite.mrs >/dev/null 2>&1 \
+          && mv "${box_dir}/clash/mrs_tmp/geosite.mrs" "${geosite_file}"; then
+        log Info "GeoSite file updated: ${geosite_file}"
+      else
+        log Error "Failed to extract geosite.mrs from BundleMRS.7z."
+        rm -rf "${box_dir}/clash/mrs_tmp"
+        return 1
+      fi
+      rm -rf "${box_dir}/clash/mrs_tmp" "${geosite_bundle}"
     else
-      log Error "Failed to download GeoSite file."
+      log Error "Failed to download GeoSite bundle."
       return 1
     fi
 
