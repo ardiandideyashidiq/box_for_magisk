@@ -668,7 +668,10 @@ touch -n > $path_webroot
   </script>
   </html>
   ' > $path_webroot
-    sed -i "s#document\.location =.*#document.location = 'http://$ip_port/ui'#" $path_webroot
+    # external-controller is a bind address (often 0.0.0.0:9090), which is not
+    # a connectable host in browsers/WebViews; rewrite wildcards to loopback
+    webroot_ip_port=$(echo "$ip_port" | sed 's/^0\.0\.0\.0/127.0.0.1/; s/^\[::\]/127.0.0.1/')
+    sed -i "s#document\.location =.*#document.location = 'http://$webroot_ip_port/ui'#" $path_webroot
 }
 
 bond0() {
