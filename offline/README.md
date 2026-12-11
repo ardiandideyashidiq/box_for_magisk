@@ -13,8 +13,9 @@ be installed with no network:
 | `box_for_root-<version>-armv7.zip` | `armeabi-v7a` |
 | `box_for_root-<version>-x86_64.zip` | `x86_64` (emulators) |
 
-Each contains the mihomo core, `yq`, static `curl`, the zashboard
-dashboard, and GeoIP/GeoSite data. `customize.sh` detects the
+Each contains the meow core, `yq`, static `curl`, and GeoIP/GeoSite
+data. There is no dashboard payload: meow serves its built-in UI at
+`:9090/ui`. `customize.sh` detects the
 bundled binaries (marker `box/bin/.offline`, generated during fetch)
 and skips every download prompt, so install works fully offline —
 only the *user's own* subscription/config still needs network at
@@ -22,7 +23,7 @@ runtime, as before.
 
 The online zip remains the asset referenced by `update.json`, so
 in-manager online updates keep working; offline zips are installed
-manually. Online updates (`box.tool upkernel|geox|upxui`) also remain
+manually. Online updates (`box.tool upkernel|geox`) also remain
 available after an offline install. Note that updating with an offline
 zip replaces the bundled kernel with that zip's pinned version
 (user clash config/data under `/data/adb/box` are still backed up and

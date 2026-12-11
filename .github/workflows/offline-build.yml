@@ -1,6 +1,6 @@
 name: offline-build
 
-# Build-only CI: downloads the pinned prebuilt mihomo core (offline/versions.env)
+# Build-only CI: downloads the pinned prebuilt meow core (offline/versions.env)
 # and zips one offline module per architecture, uploaded as workflow
 # artifacts. Unlike release.yml this creates no tag/release, pushes
 # nothing, and sends no Telegram message. On push it only runs on feat/*
@@ -53,7 +53,7 @@ jobs:
             echo "===== $arch ====="
             ./offline/fetch-binaries.sh "$arch"
             # sanitize the fetched tree before zipping: file-type + ELF check
-            for f in yq curl xclash/mihomo; do
+            for f in yq curl xclash/meow; do
               test -s "box/bin/$f" || { echo "MISSING box/bin/$f"; exit 1; }
             done
             case "$arch" in
@@ -61,21 +61,20 @@ jobs:
               armv7)  want="ARM" ;;
               x86_64) want="x86-64" ;;
             esac
-            for f in xclash/mihomo; do
+            for f in xclash/meow; do
               file "box/bin/$f" | grep -q "$want" || { echo "WRONG ARCH: box/bin/$f"; file "box/bin/$f"; exit 1; }
             done
-            test -s box/clash/GeoSite.dat && test -s box/clash/Country.mmdb \
-              && test -s box/clash/GeoIP.dat \
-              && test -d box/clash/dashboard \
-              || { echo "MISSING dashboard/GeoX payloads"; exit 1; }
+            test -s box/clash/geosite.mrs && test -s box/clash/Country.mmdb \
+              && test ! -e box/clash/dashboard \
+              || { echo "MISSING GeoX payloads or stale dashboard dir"; exit 1; }
             if [ "$arch" = "x86_64" ]; then
               # static linux/amd64 builds: smoke-test on the runner.
-              ./box/bin/xclash/mihomo -v
+              ./box/bin/xclash/meow --version
               ./box/bin/yq --version
               ./box/bin/curl --version | head -n 1
             fi
             ./build.sh "box_for_root-${VERSION}-${arch}.zip"
-            unzip -l "box_for_root-${VERSION}-${arch}.zip" | grep -E "box/bin/(xclash/mihomo|yq|curl|\.offline)|dashboard/index|GeoSite.dat"
+            unzip -l "box_for_root-${VERSION}-${arch}.zip" | grep -E "box/bin/(xclash/meow|yq|curl|\.offline)|geosite.mrs|Country.mmdb"
             ls -lh "box_for_root-${VERSION}-${arch}.zip"
             git clean -fdx box/bin box/clash
           done

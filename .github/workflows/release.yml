@@ -16,7 +16,7 @@ on:
         description: 'Changelog Content'
         required: true
       offline:
-        description: 'Also build offline per-arch zips with prebuilt mihomo (pinned in offline/versions.env)'
+        description: 'Also build offline per-arch zips with prebuilt meow (pinned in offline/versions.env)'
         type: choice
         options:
           - all
@@ -117,7 +117,7 @@ jobs:
             #### Changelog v${{ github.event.inputs.tag }}
             ${{ github.event.inputs.changelog }}
 
-            Assets: `box_for_root-<version>.zip` is the online installer (public). Per-arch `box_for_root-<version>-<arm64|armv7|x86_64>.zip` assets (when built) are offline builds with the mihomo core, yq, curl, dashboard and GeoIP/GeoSite prebuilt — pick the one matching your device architecture.
+            Assets: `box_for_root-<version>.zip` is the online installer (public). Per-arch `box_for_root-<version>-<arm64|armv7|x86_64>.zip` assets (when built) are offline builds with the meow core, yq, curl and GeoIP/GeoSite prebuilt (dashboard is the kernel's built-in /ui) — pick the one matching your device architecture.
 
       # 7. Upload to Telegram
       - name: Upload to Telegram

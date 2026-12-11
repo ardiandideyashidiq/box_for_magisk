@@ -1,8 +1,6 @@
 # Fetched by offline/fetch-binaries.sh at build time; never commit.
 box/bin/*
 !box/bin/.bin
-box/clash/dashboard/
 box/clash/Country.mmdb
-box/clash/GeoIP.dat
-box/clash/GeoSite.dat
+box/clash/geosite.mrs
 box_for_root-*.zip
