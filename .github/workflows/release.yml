@@ -46,17 +46,18 @@ jobs:
       - name: Update files
         run: |
           VERSION="${{ github.event.inputs.tag }}"
+          BRANCH="${{ github.event.inputs.branch }}"
           DATE_NUM="${{ steps.get_version.outputs.date }}"
           DATE_HUMAN=$(date +%d-%m-%y)
           CHANGELOG="${{ github.event.inputs.changelog }}"
 
-          # update.json
+          # update.json (URLs derive from this repository/branch, not hardcoded upstream)
           cat > update.json <<EOF
           {
             "version": "$VERSION",
             "versionCode": "$DATE_NUM",
-            "zipUrl": "https://github.com/taamarin/box_for_magisk/releases/download/$VERSION/box_for_root-$VERSION.zip",
-            "changelog": "https://github.com/taamarin/box_for_magisk/raw/master/CHANGELOG.md"
+            "zipUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/download/$VERSION/box_for_root-$VERSION.zip",
+            "changelog": "https://github.com/${GITHUB_REPOSITORY}/raw/$BRANCH/CHANGELOG.md"
           }
           EOF
 
