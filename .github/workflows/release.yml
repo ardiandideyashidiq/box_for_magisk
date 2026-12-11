@@ -1,5 +1,8 @@
 name: release
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
     inputs:
@@ -125,6 +128,10 @@ jobs:
           API_HASH: ${{ secrets.API_HASH }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
         run: |
+          if [ -z "$BOT_TOKEN" ] || [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
+            echo "Telegram secrets not configured, skipping upload"
+            exit 0
+          fi
           pip3 install --quiet telethon==1.31.1
 
           FILE="box_for_root-$(grep '^version=' module.prop | cut -d= -f2).zip"
