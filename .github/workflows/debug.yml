@@ -35,7 +35,7 @@ jobs:
       - name: Generate Asset
         run: |
           sudo mkdir -p /box_for_root
-          sudo cp -r --parents $(find ./ -type f ! -path './.git/*' ! -name 'CHANGELOG.md' ! -name 'update.json' ! -name 'build.sh' ! -path './.github/*' ! -path './docs/*')  /box_for_root/
+          sudo cp -r --parents $(find ./ -type f ! -path './.git/*' ! -name 'CHANGELOG.md' ! -name 'update.json' ! -name 'build.sh' ! -path './.github/*' ! -path './docs/*' ! -path './offline/*' ! -name 'AGENTS.md' ! -name '.gitignore' ! -name 'box_for_root-*.zip')  /box_for_root/
 
       - name: Upload Debug Asset => (box_for_magisk_${{ steps.get_version.outputs.version }})
         uses: actions/upload-artifact@v4
@@ -69,7 +69,7 @@ jobs:
         run: |
           sed -i "s/$(grep -oP 'version=\K[^ ]+' module.prop)/$(cat module.prop | grep 'version=' | awk -F '=' '{print $2}')($(git log --oneline -n 1 | awk '{print $1}'))/g" module.prop
           zip -r -o -X -ll box_for_root-$(cat module.prop | grep 'version=' | awk -F '=' '{print $2}').zip ./ \
-            -x '.git/*' -x 'CHANGELOG.md' -x 'update.json' -x 'build.sh' -x '.github/*' -x 'docs/*'
+            -x '.git/*' -x 'CHANGELOG.md' -x 'update.json' -x 'build.sh' -x '.github/*' -x 'docs/*' -x 'offline/*' -x 'AGENTS.md' -x '.gitignore' -x 'box_for_root-*.zip'
 
       - name: Upload to GitHub Pre-release
         if: steps.check_ci.outputs.should_upload == 'true'

@@ -75,6 +75,15 @@ set_perm $MODPATH/system/bin/sbfr 0 0 0755
 
 chmod ugo+x ${service_dir}/box_service.sh $MODPATH/uninstall.sh /data/adb/box/scripts/*
 
+# Offline builds (see offline/) bundle prebuilt binaries in box/bin/.
+# set_perm_recursive above left them 0644; make them executable now
+# (box.service re-checks permissions at start regardless).
+OFFLINE_BUILD=false
+[ -f /data/adb/box/bin/.offline ] && OFFLINE_BUILD=true
+for bundled_bin in yq curl sing-box xray v2fly hysteria xclash/mihomo xclash/premium; do
+  [ -f "/data/adb/box/bin/${bundled_bin}" ] && chmod 0755 "/data/adb/box/bin/${bundled_bin}"
+done
+
 apply_mirror() {
   ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   ui_print "— Do you want to use the 'ghfast.top' ?"
@@ -102,21 +111,30 @@ apply_mirror() {
   done
 }
 
-apply_mirror
-timeout 1 getevent -cl >/dev/null
+if [ "$OFFLINE_BUILD" = "true" ]; then
+  ui_print "— Offline build detected, skipping download mirror prompt"
+else
+  apply_mirror
+  timeout 1 getevent -cl >/dev/null
+fi
 
 find_bin() {
-  bin_dir="$temp_bak"
-
+  # Check the installed location (bundled payload / previous overlay),
+  # not the update backup in $temp_bak: a binary already present here
+  # needs no download prompt. On an online-zip update the payload has
+  # no binaries, so this still prompts exactly as before and
+  # restore_kernel() below falls back to the backup if skipped.
   check_bin() {
     local name="$1"
-    local path="$bin_dir/bin/$name"
+    local path="/data/adb/box/bin/$name"
     if [ -e "$path" ]; then
         ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-        ui_print "— $name → ⭕ FOUND"
+        ui_print "— $name → ⭕ FOUND (bundled/existing, skipping download)"
+        return 0
     else
         ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ui_print "— $name → ❌ NOT FOUND"
+        return 1
     fi
   }
 
@@ -158,7 +176,12 @@ find_bin() {
   for bin in yq curl sing-box v2fly xray hysteria; do
     timeout 1 getevent -cl >/dev/null
 
-    check_bin "$bin"
+    if check_bin "$bin"; then
+      continue
+    elif [ "$OFFLINE_BUILD" = "true" ]; then
+      ui_print "— $bin → ❌ NOT FOUND (offline build, skipping download)"
+      continue
+    fi
     ui_print "— Do you want to download or update it?"
     ui_print "— [ Vol UP(+): Yes ]"
     ui_print "— [ Vol DOWN(-): No ]"
@@ -167,13 +190,12 @@ find_bin() {
   done
 
   # Special case for clash
-  if [ -e "$bin_dir/bin/xclash/mihomo" ]; then
+  if [ -e "/data/adb/box/bin/xclash/mihomo" ]; then
       ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-      ui_print "— mihomo → ⭕ FOUND"
-      ui_print "-- Do you want to download or update clash?"
-      ui_print "— [ Vol UP(+): Yes ]"
-      ui_print "— [ Vol DOWN(-): No ]"
-      handle_download "clash"
+      ui_print "— mihomo → ⭕ FOUND (bundled/existing, skipping download)"
+  elif [ "$OFFLINE_BUILD" = "true" ]; then
+      ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+      ui_print "— mihomo → ❌ NOT FOUND (offline build, skipping download)"
   else
       ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
       ui_print "— mihomo → ❌ NOT FOUND  "

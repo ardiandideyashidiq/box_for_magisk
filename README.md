@@ -30,6 +30,10 @@ Download a release ZIP and install it from the Magisk, KernelSU, or APatch manag
 
 The installer offers interactive options for download acceleration and proxy-core binaries. Connect to the internet if you want it to download binaries during installation. Reboot after installation. Existing data under `/data/adb/box` is backed up and restored during an update; the installer also offers to restore supported settings from the previous `settings.ini`.
 
+### Offline installation (per-arch assets)
+
+Release assets also include per-architecture offline builds — `box_for_root-<version>-arm64.zip`, `-armv7.zip`, and `-x86_64.zip` — which bundle all proxy cores (mihomo, sing-box, xray, v2fly, hysteria), `yq`, `curl`, the zashboard dashboard, and GeoIP/GeoSite data, so installation needs no network. Pick the asset matching your device (`arm64-v8a` → `-arm64`, `armeabi-v7a` → `-armv7`, `x86_64` emulator → `-x86_64`) and install it from the manager as usual; the installer detects the bundled binaries and skips all download prompts. The plain `box_for_root-<version>.zip` remains the online installer and is what in-manager online updates use. Your own subscription/config still needs network at runtime, as before. Bundled core versions are pinned in `offline/versions.env` (maintainers: see `offline/README.md`); each offline zip contains a `box/bin/.offline` manifest with the bundled versions and SHA-256 hashes.
+
 ## Apk Manager
 You can use the **BFR Manager** app (optional) to manage Box for Root on your device.
 [Download BFR Manager](https://t.me/nothing_taamarin)

@@ -1,0 +1,91 @@
+name: offline-build
+
+# Build-only CI: downloads the pinned prebuilt cores (offline/versions.env)
+# and zips one offline module per architecture, uploaded as workflow
+# artifacts. Unlike release.yml this creates no tag/release, pushes
+# nothing, and sends no Telegram message. On push it only runs on the
+# feat/offline-builds branch; after merge it can also be dispatched
+# manually (workflow_dispatch) from master.
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Architecture(s) to build'
+        type: choice
+        options:
+          - all
+          - arm64
+          - armv7
+          - x86_64
+        default: all
+  push:
+    branches:
+      - feat/offline-builds
+    paths:
+      - 'offline/**'
+      - 'build.sh'
+      - 'customize.sh'
+      - 'box/**'
+      - 'module.prop'
+      - '.github/workflows/offline-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch binaries and zip per arch
+        run: |
+          set -euo pipefail
+          chmod +x build.sh offline/fetch-binaries.sh
+          VERSION=$(grep '^version=' module.prop | cut -d= -f2)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ARCHES="${{ inputs.arch }}"
+          if [ -z "$ARCHES" ] || [ "$ARCHES" = "all" ]; then
+            ARCHES="arm64 armv7 x86_64"
+          fi
+          for arch in $ARCHES; do
+            echo "===== $arch ====="
+            ./offline/fetch-binaries.sh "$arch"
+            # sanitize the fetched tree before zipping: file-type + ELF check
+            for f in sing-box xray v2fly hysteria yq curl xclash/mihomo; do
+              test -s "box/bin/$f" || { echo "MISSING box/bin/$f"; exit 1; }
+            done
+            case "$arch" in
+              arm64)  want="ARM aarch64" ;;
+              armv7)  want="ARM" ;;
+              x86_64) want="x86-64" ;;
+            esac
+            for f in sing-box xclash/mihomo; do
+              file "box/bin/$f" | grep -q "$want" || { echo "WRONG ARCH: box/bin/$f"; file "box/bin/$f"; exit 1; }
+            done
+            test -s box/clash/GeoSite.dat && test -s box/clash/Country.mmdb \
+              && test -s box/sing-box/geosite.db && test -s box/sing-box/geoip.db \
+              && test -d box/clash/dashboard && test -d box/sing-box/dashboard \
+              || { echo "MISSING dashboard/GeoX payloads"; exit 1; }
+            if [ "$arch" = "x86_64" ]; then
+              # these are static linux/amd64 builds: smoke-test on the runner
+              ./box/bin/sing-box version
+              ./box/bin/xclash/mihomo -v
+              ./box/bin/xray version
+              ./box/bin/hysteria version
+              ./box/bin/yq --version
+              ./box/bin/curl --version | head -n 1
+            fi
+            ./build.sh "box_for_root-${VERSION}-${arch}.zip"
+            unzip -l "box_for_root-${VERSION}-${arch}.zip" | grep -E "box/bin/(xclash/mihomo|sing-box|xray|v2fly|hysteria|yq|curl|\.offline)|dashboard/index|GeoSite.dat"
+            ls -lh "box_for_root-${VERSION}-${arch}.zip"
+            git clean -fdx box/bin box/clash box/sing-box box/xray box/v2fly box/hysteria
+          done
+
+      - name: Upload offline zips as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-zips
+          path: box_for_root-*.zip
+          if-no-files-found: error

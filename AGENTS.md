@@ -15,7 +15,8 @@ Magisk/KernelSU/APatch module that runs a transparent proxy core (clash/mihomo, 
 unzip -l box_for_root-*.zip   # sanity-check contents
 ```
 
-- Anything not in that exclusion list ships in the zip — including stray root files. Keep this in mind when adding files.
+- `./build.sh <name>.zip` accepts an explicit output name (used for per-arch offline zips). Anything not in that exclusion list ships in the zip — including stray root files. Keep this in mind when adding files.
+- Offline per-arch builds: `offline/fetch-binaries.sh <arm64|armv7|x86_64>` downloads the pinned cores/helpers in `offline/versions.env` (same upstream assets `box.tool` uses) into `box/bin/` (+ dashboard/GeoX), writing a `box/bin/.offline` version/SHA-256 manifest. Fetched files are `.gitignore`d — never commit them; `release.yml`'s `offline` input fetches per arch, builds `box_for_root-<version>-<arch>.zip`, then `git clean`s. `customize.sh` detects `.offline` and skips the mirror/download prompts. The plain online zip stays the `update.json` target.
 - Version source of truth is `module.prop` (`version=`, `versionCode=`). Don't hand-bump for a release: `.github/workflows/release.yml` (manual `workflow_dispatch` with tag/branch/changelog inputs) rewrites `module.prop`, `update.json` (`versionCode` = `YYYYMMDD`), and `CHANGELOG.md`, force-pushes, runs `./build.sh`, and creates the GitHub release. `debug.yml` on push to `master` rewrites version to `<version>(<short-hash>)` in CI only; a commit message containing `[ci]` additionally builds a prerelease zip + Telegram upload.
 
 ## Verification (no tests exist)
