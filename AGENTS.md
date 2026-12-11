@@ -63,7 +63,7 @@ Expect the service to rewrite files on every start — don't treat on-device con
 
 - Interactive volume-key prompts (`getevent`): download-mirror (ghfast) prompt defaults to *enabled* after 10s no input; per-binary download prompts default to enabled only for `clash`, disabled for others. Per-binary downloads are delegated to `box.tool` (`upyq`/`upcurl`/`all`).
 - Update path: existing `/data/adb/box/*` is moved to a temp backup inside `/data/adb/box/`, new payload overlaid, then core configs, missing kernels, `run/`, `ap.list.cfg`, `crontab.cfg`, `package.list.cfg` restored. `settings.ini` restore is **whitelist-only** — the `keys=` list in `restore_ini()`; adding a setting that must survive updates means adding it there too. (`gid.list.cfg` is notably not in the restore list.)
-- `webroot/` is excluded from the first unzip and extracted near the end; `webroot/index.html` just redirects to `http://127.0.0.1:9090/ui/`. `box.service` calls `box.tool webroot` on KSU (`ksud` present).
+- `webroot/` is excluded from the first unzip and extracted near the end; `webroot/index.html` just redirects to `http://127.0.0.1:9090/ui`. `box.service` calls `box.tool webroot` on KSU (`ksud` present).
 - `SKIPUNZIP=1`, `LATESTARTSERVICE=true`, `PROPFILE=true`. `META-INF/.../update-binary` only handles the Magisk path (sources `util_functions.sh`, requires Magisk >= 20.4); KSU/APatch use their own installers running `customize.sh`.
 - If no kernel binary exists after install, `customize.sh` rewrites the module description to warn that manual kernel download is required.
 

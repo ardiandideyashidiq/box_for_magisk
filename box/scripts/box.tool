@@ -664,11 +664,11 @@ touch -n > $path_webroot
   echo -e '
   <!DOCTYPE html>
   <script>
-      document.location = 'http://127.0.0.1:9090/ui/'
+      document.location = 'http://127.0.0.1:9090/ui'
   </script>
   </html>
   ' > $path_webroot
-    sed -i "s#document\.location =.*#document.location = 'http://$ip_port/ui/'#" $path_webroot
+    sed -i "s#document\.location =.*#document.location = 'http://$ip_port/ui'#" $path_webroot
 }
 
 bond0() {
