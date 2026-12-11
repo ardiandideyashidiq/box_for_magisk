@@ -61,7 +61,7 @@ jobs:
               armv7)  want="ARM" ;;
               x86_64) want="x86-64" ;;
             esac
-            for f in sing-box xclash/mihomo; do
+            for f in sing-box xclash/mihomo hysteria; do
               file "box/bin/$f" | grep -q "$want" || { echo "WRONG ARCH: box/bin/$f"; file "box/bin/$f"; exit 1; }
             done
             test -s box/clash/GeoSite.dat && test -s box/clash/Country.mmdb \
@@ -69,11 +69,12 @@ jobs:
               && test -d box/clash/dashboard && test -d box/sing-box/dashboard \
               || { echo "MISSING dashboard/GeoX payloads"; exit 1; }
             if [ "$arch" = "x86_64" ]; then
-              # these are static linux/amd64 builds: smoke-test on the runner
+              # static linux/amd64 builds: smoke-test on the runner.
+              # (hysteria-android-* is a bionic-linked Android binary and
+              # cannot exec on Ubuntu; it is ELF-checked above instead.)
               ./box/bin/sing-box version
               ./box/bin/xclash/mihomo -v
               ./box/bin/xray version
-              ./box/bin/hysteria version
               ./box/bin/yq --version
               ./box/bin/curl --version | head -n 1
             fi
