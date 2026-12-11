@@ -80,7 +80,7 @@ chmod ugo+x ${service_dir}/box_service.sh $MODPATH/uninstall.sh /data/adb/box/sc
 # (box.service re-checks permissions at start regardless).
 OFFLINE_BUILD=false
 [ -f /data/adb/box/bin/.offline ] && OFFLINE_BUILD=true
-for bundled_bin in yq curl xclash/mihomo; do
+for bundled_bin in yq curl xclash/meow; do
   [ -f "/data/adb/box/bin/${bundled_bin}" ] && chmod 0755 "/data/adb/box/bin/${bundled_bin}"
 done
 
@@ -190,16 +190,16 @@ find_bin() {
   done
 
   # Special case for clash
-  if [ -e "/data/adb/box/bin/xclash/mihomo" ]; then
+  if [ -e "/data/adb/box/bin/xclash/meow" ]; then
       ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-      ui_print "— mihomo → ⭕ FOUND (bundled/existing, skipping download)"
+      ui_print "— meow → ⭕ FOUND (bundled/existing, skipping download)"
   elif [ "$OFFLINE_BUILD" = "true" ]; then
       ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-      ui_print "— mihomo → ❌ NOT FOUND (offline build, skipping download)"
+      ui_print "— meow → ❌ NOT FOUND (offline build, skipping download)"
   else
       ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-      ui_print "— mihomo → ❌ NOT FOUND  "
-      ui_print "— Do you want to download or update mihomo?"
+      ui_print "— meow → ❌ NOT FOUND  "
+      ui_print "— Do you want to download or update meow?"
       ui_print "— [ Vol UP(+): Yes ]"
       ui_print "— [ Vol DOWN(-): No ]"
       handle_download "clash"
@@ -282,7 +282,7 @@ if [ "${backup_box}" = "true" ]; then
     fi
   }
 
-  for kernel in curl yq xclash/mihomo; do
+  for kernel in curl yq xclash/meow; do
     restore_kernel "$kernel"
   done
 
@@ -309,7 +309,10 @@ fi
 for old_core in sing-box xray v2fly hysteria; do
   rm -rf "/data/adb/box/${old_core}" "/data/adb/box/bin/${old_core}"
 done
-rm -f /data/adb/box/bin/xclash/premium
+rm -f /data/adb/box/bin/xclash/premium /data/adb/box/bin/xclash/mihomo
+# meow replaces mihomo: built-in dashboard only, geosite.mrs + mmdb geodata only
+rm -rf /data/adb/box/clash/dashboard
+rm -f /data/adb/box/clash/GeoSite.dat /data/adb/box/clash/GeoIP.dat
 
 # create_resolv() {
   # # Check if the resolv.conf file exists

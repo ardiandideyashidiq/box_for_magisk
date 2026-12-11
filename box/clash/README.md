@@ -1,10 +1,10 @@
 # 📄 Example Configuration & Documentation
 
-A quick reference guide for setting up **Clash Premium** or **Mihomo (Clash Meta)** configurations properly.    
+A quick reference guide for setting up **meow-rs (mihomo-compatible)** configurations properly.    
 
 ## 📘 Official Documentation  
 
-🔹 **Mihomo (Clash)**  
+🔹 **meow (clash)**  
 📚 [wiki.metacubex.one](https://wiki.metacubex.one/)    
 
 ## 🧪 Sample Configuration (YAML)

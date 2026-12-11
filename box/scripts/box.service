@@ -75,11 +75,11 @@ box_run_crontab() {
 }
 
 xclash() {
-  local target="${bin_dir}/xclash/mihomo"
+  local target="${bin_dir}/xclash/meow"
   if [ "$(readlink "${bin_dir}/clash")" != "$target" ]; then
     if [ -f "$target" ]; then
       if ! ln -sf "$target" "${bin_dir}/clash"; then
-        log Error "Failed to link clash -> xclash/mihomo"
+        log Error "Failed to link clash -> xclash/meow"
         return 1
       fi
     else
@@ -88,7 +88,7 @@ xclash() {
       return 1
     fi
   fi
-  log Info "xclash [ mihomo ] setup completed"
+  log Info "xclash [ meow ] setup completed"
   return 0
 }
 
@@ -130,7 +130,7 @@ box_check_bin() {
   fi
 
   local version_output
-  version_output=$("${bin_path}" -v 2>/dev/null) || {
+  version_output=$("${bin_path}" --version 2>/dev/null) || {
     log Error "clash version information not available."
     exit 1
     }
@@ -170,16 +170,27 @@ prepare_clash() {
     printf "\nexternal-controller: 0.0.0.0:9090" >> "${clash_config}"
   fi
 
-  # write external_ui, if not in $clash_config
-  clash_external_ui=$(busybox awk '!/^ *#/ && /external-ui: /{print $1}' "${clash_config}")
-  if [ -z "${clash_external_ui}" ]; then
-    printf "\nexternal-ui: ./dashboard" >> "${clash_config}"
-  fi
+  # meow serves its built-in dashboard at /ui; drop external-ui so it is used
+  sed -i '/^external-ui:/d' "${clash_config}"
 
-  # write tproxy-port, if not in $clash_config
-  clash_tproxy_port=$(busybox awk '!/^ *#/ && /tproxy-port: /{print $1}' "${clash_config}")
-  if [ -z "${clash_tproxy_port}" ]; then
-    printf "\ntproxy-port: ${tproxy_port}" >> "${clash_config}"
+  # meow's top-level tproxy-port is a managed REDIRECT listener, not real
+  # TPROXY; strip it and declare a transparent tproxy listener instead.
+  sed -i '/^tproxy-port:/d' "${clash_config}"
+  if [[ "${network_mode}" == @(tproxy|enhance) ]]; then
+    if busybox grep -q "name: tproxy-in" "${clash_config}"; then
+      busybox awk -v port="${tproxy_port}" '
+        /name: tproxy-in/ {found=1}
+        found && /^[[:space:]]*port:/ && !done { sub(/port:.*/, "port: " port); done=1 }
+        {print}
+      ' "${clash_config}" > "${clash_config}.tmp" && cat "${clash_config}.tmp" > "${clash_config}" && rm -f "${clash_config}.tmp"
+    elif busybox grep -q "^listeners:" "${clash_config}"; then
+      busybox awk -v port="${tproxy_port}" '
+        /^listeners:/ && !done {print; print "  - name: tproxy-in"; print "    type: tproxy"; print "    port: " port; print "    listen: \"::\""; print "    transparent: true"; print "    firewall: false"; print "    udp: true"; done=1; next}
+        {print}
+      ' "${clash_config}" > "${clash_config}.tmp" && cat "${clash_config}.tmp" > "${clash_config}" && rm -f "${clash_config}.tmp"
+    else
+      printf '%s\n' '' 'listeners:' '  - name: tproxy-in' '    type: tproxy' "    port: ${tproxy_port}" '    listen: "::"' '    transparent: true' '    firewall: false' '    udp: true' >> "${clash_config}"
+    fi
   fi
 
   # write redir-port, if not in $clash_config
@@ -244,8 +255,7 @@ prepare_clash() {
     sed -i "/tun:/,/enable:/ { /enable: true/ s/enable: true/enable: false/ }" "${clash_config}"
   fi
 
-  # sync tproxy/redir port
-  sed -i -E "s/(tproxy-port: )[0-9]+/\1${tproxy_port}/" "${clash_config}"
+  # sync redir port (tproxy listener port is synced above)
   sed -i -E "s/(redir-port: )[0-9]+/\1${redir_port}/" "${clash_config}"
 
   clash_enhanced_mode=$(busybox awk '!/^ *#/ && /enhanced-mode: / { print $2 }' "${clash_config}" 2>/dev/null)
@@ -257,7 +267,7 @@ prepare_clash() {
 
   if [[ "${network_mode}" == @(mixed|tproxy|redirect|enhance) ]]; then
     if [[ -n "${packages_list[*]}" || -n "${ignore_out_list[*]}" || -n "${gid_list[*]}" ]] && [ "${clash_enhanced_mode}" = "fake-ip" ]; then
-      log Warning "${proxy_mode} Only works in enhanced-mode: redir-host xclash[mihomo]"
+      log Warning "${proxy_mode} Only works in enhanced-mode: redir-host xclash[meow]"
       log Warning "replace fake-ip to redir-host in clash config"
       sed -i "s/enhanced-mode:.*/enhanced-mode: redir-host/g" "${clash_config}"
       sed -i "/sniffer:/,/enable:/ { /enable: false/ s/enable: false/enable: true/ }" "${clash_config}"
@@ -270,7 +280,7 @@ prop_description() {
 }
 
 box_run_bin() {
-  log Info "choose: clash (mihomo), start the service."
+  log Info "choose: clash (meow), start the service."
   ulimit -SHn 1000000
   prepare_clash
   if ${bin_path} -t -d "${box_dir}/clash" -f "${clash_config}" > "${box_run}/clash.log" 2>&1; then
@@ -562,7 +572,7 @@ case "$1" in
     ;;
   status)
     if busybox pidof clash >/dev/null; then
-      echo "${yellow}$("${bin_path}" -v)${normal}"
+      echo "${yellow}$("${bin_path}" --version)${normal}"
       box_bin_status
     else
       log Warning "clash shutting down, service is stopped."
