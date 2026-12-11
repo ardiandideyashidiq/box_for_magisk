@@ -58,7 +58,7 @@ Set `network_mode` in `settings.ini` to one of the following:
 | `enhance` | Redirect TCP and TProxy UDP |
 | `tun` | Route TCP and UDP through an auto-routed TUN interface |
 
-All five modes are supported by the meow core. `tun` requires a `tun:` block in the clash configuration (BFR adds one automatically on start when missing). Note: meow does not implement TUIC/SSH proxy types or AmneziaWG options, and GeoIP data is loaded from `Country.mmdb` (mihomo-era `GeoIP.dat` is removed on update; `GeoSite.dat` is renamed to lowercase `geosite.dat`, which meow reads directly).
+All five modes are supported by the meow core. `tun` requires a `tun:` block in the clash configuration (BFR adds one automatically on start when missing). Note: meow does not implement TUIC/SSH proxy types or AmneziaWG options, and GeoIP data is loaded from `Country.mmdb` (mihomo-era `GeoIP.dat` is removed on update; `GeoSite.dat` is renamed to lowercase `geosite.dat`, which meow reads directly). BFR also appends `sniffer: {enable: false}` to the clash config when absent — meow's listener ClientHello peek otherwise hangs Firefox/Chrome ECH hellos.
 
 ### App, process, and interface filters
 - `/data/adb/box/package.list.cfg` controls app filtering. Choose `mode:blacklist` (the default) to proxy all apps except listed packages, or `mode:whitelist` to proxy only listed packages. Add one Android package name per line; a user ID can optionally prefix a package (for example, `0:com.example.app`).

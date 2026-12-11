@@ -173,6 +173,13 @@ prepare_clash() {
   # meow serves its built-in dashboard at /ui; drop external-ui so it is used
   sed -i '/^external-ui:/d' "${clash_config}"
 
+  # Meow's tproxy listener peeks at the ClientHello even with sniffing off
+  # by default, which hangs ECH/fragmented hellos from Firefox/Chrome
+  # (verified on device); explicitly disable the sniffer when absent.
+  if ! busybox grep -q "^sniffer:" "${clash_config}"; then
+    printf '%s\n' '' 'sniffer:' '  enable: false' >> "${clash_config}"
+  fi
+
   # meow's top-level tproxy-port is a managed REDIRECT listener, not real
   # TPROXY; strip it and declare a transparent tproxy listener instead.
   sed -i '/^tproxy-port:/d' "${clash_config}"
