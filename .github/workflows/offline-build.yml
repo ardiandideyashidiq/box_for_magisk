@@ -1,11 +1,11 @@
 name: offline-build
 
-# Build-only CI: downloads the pinned prebuilt cores (offline/versions.env)
+# Build-only CI: downloads the pinned prebuilt mihomo core (offline/versions.env)
 # and zips one offline module per architecture, uploaded as workflow
 # artifacts. Unlike release.yml this creates no tag/release, pushes
-# nothing, and sends no Telegram message. On push it only runs on the
-# feat/offline-builds branch; after merge it can also be dispatched
-# manually (workflow_dispatch) from master.
+# nothing, and sends no Telegram message. On push it only runs on feat/*
+# branches; after merge it can also be dispatched manually
+# (workflow_dispatch) from master.
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ on:
         default: all
   push:
     branches:
-      - feat/offline-builds
+      - 'feat/*'
     paths:
       - 'offline/**'
       - 'build.sh'
@@ -53,7 +53,7 @@ jobs:
             echo "===== $arch ====="
             ./offline/fetch-binaries.sh "$arch"
             # sanitize the fetched tree before zipping: file-type + ELF check
-            for f in sing-box xray v2fly hysteria yq curl xclash/mihomo; do
+            for f in yq curl xclash/mihomo; do
               test -s "box/bin/$f" || { echo "MISSING box/bin/$f"; exit 1; }
             done
             case "$arch" in
@@ -61,27 +61,23 @@ jobs:
               armv7)  want="ARM" ;;
               x86_64) want="x86-64" ;;
             esac
-            for f in sing-box xclash/mihomo hysteria; do
+            for f in xclash/mihomo; do
               file "box/bin/$f" | grep -q "$want" || { echo "WRONG ARCH: box/bin/$f"; file "box/bin/$f"; exit 1; }
             done
             test -s box/clash/GeoSite.dat && test -s box/clash/Country.mmdb \
-              && test -s box/sing-box/geosite.db && test -s box/sing-box/geoip.db \
-              && test -d box/clash/dashboard && test -d box/sing-box/dashboard \
+              && test -s box/clash/GeoIP.dat \
+              && test -d box/clash/dashboard \
               || { echo "MISSING dashboard/GeoX payloads"; exit 1; }
             if [ "$arch" = "x86_64" ]; then
               # static linux/amd64 builds: smoke-test on the runner.
-              # (hysteria-android-* is a bionic-linked Android binary and
-              # cannot exec on Ubuntu; it is ELF-checked above instead.)
-              ./box/bin/sing-box version
               ./box/bin/xclash/mihomo -v
-              ./box/bin/xray version
               ./box/bin/yq --version
               ./box/bin/curl --version | head -n 1
             fi
             ./build.sh "box_for_root-${VERSION}-${arch}.zip"
-            unzip -l "box_for_root-${VERSION}-${arch}.zip" | grep -E "box/bin/(xclash/mihomo|sing-box|xray|v2fly|hysteria|yq|curl|\.offline)|dashboard/index|GeoSite.dat"
+            unzip -l "box_for_root-${VERSION}-${arch}.zip" | grep -E "box/bin/(xclash/mihomo|yq|curl|\.offline)|dashboard/index|GeoSite.dat"
             ls -lh "box_for_root-${VERSION}-${arch}.zip"
-            git clean -fdx box/bin box/clash box/sing-box box/xray box/v2fly box/hysteria
+            git clean -fdx box/bin box/clash
           done
 
       - name: Upload offline zips as artifacts

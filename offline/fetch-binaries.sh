@@ -1,12 +1,10 @@
 #!/bin/sh
-# Fetch pinned prebuilt cores/helpers for one architecture into box/,
-# mirroring exactly where box/scripts/box.tool installs downloads on-device:
-#   box/bin/{yq,curl,sing-box,xray,v2fly,hysteria,xclash/mihomo}
-#   box/{clash,sing-box}/dashboard/      (zashboard, via box.tool upxui)
+# Fetch pinned prebuilt clash (mihomo) + helpers for one architecture into
+# box/, mirroring exactly where box/scripts/box.tool installs downloads
+# on-device:
+#   box/bin/{yq,curl,xclash/mihomo}
+#   box/clash/dashboard/      (zashboard, via box.tool upxui)
 #   box/clash/{Country.mmdb,GeoIP.dat,GeoSite.dat}   (via box.tool geox)
-#   box/sing-box/{geoip.db,geosite.db}
-#   box/{xray,v2fly}/{geoip.dat,geosite.dat}         (geo files from the
-#                                                    upstream core zips)
 # Also writes box/bin/.offline (arch + versions + sha256 of each binary);
 # customize.sh uses it to recognise an offline build and skip all
 # download prompts. Fetched files are .gitignored: never commit them,
@@ -28,25 +26,16 @@ MANIFEST="$BIN/.offline"
 
 case "$ARCH" in
   arm64)
-    sing_platform=android; sing_arch=arm64
     mihomo_asset="mihomo-android-arm64-v8-${MIHOMO_VERSION}"
-    xray_asset="Xray-android-arm64-v8a.zip"
-    v2ray_asset="v2ray-android-arm64-v8a.zip"
-    hysteria_arch=arm64; yq_arch=arm64; curl_arch=aarch64
+    yq_arch=arm64; curl_arch=aarch64
     ;;
   armv7)
-    sing_platform=linux; sing_arch=armv7
     mihomo_asset="mihomo-linux-armv7-${MIHOMO_VERSION}"
-    xray_asset="Xray-linux-arm32-v7a.zip"
-    v2ray_asset="v2ray-linux-arm32-v7a.zip"
-    hysteria_arch=armv7; yq_arch=arm; curl_arch=armv7
+    yq_arch=arm; curl_arch=armv7
     ;;
   x86_64)
-    sing_platform=linux; sing_arch=amd64
     mihomo_asset="mihomo-linux-amd64-${MIHOMO_VERSION}"
-    xray_asset="Xray-linux-64.zip"
-    v2ray_asset="v2ray-linux-64.zip"
-    hysteria_arch=amd64; yq_arch=amd64; curl_arch=x86_64
+    yq_arch=amd64; curl_arch=x86_64
     ;;
   *)
     echo "unsupported arch: $ARCH (want arm64|armv7|x86_64)" >&2
@@ -67,14 +56,10 @@ record() {
 }
 
 # Clean previously fetched artifacts so archs never mix in one build.
-rm -f "$BIN/yq" "$BIN/curl" "$BIN/sing-box" "$BIN/xray" "$BIN/v2fly" \
-      "$BIN/hysteria" "$BIN/xclash/mihomo"
-rm -rf "$ROOT/box/clash/dashboard" "$ROOT/box/sing-box/dashboard"
+rm -f "$BIN/yq" "$BIN/curl" "$BIN/xclash/mihomo"
+rm -rf "$ROOT/box/clash/dashboard"
 rm -f "$ROOT/box/clash/Country.mmdb" "$ROOT/box/clash/GeoIP.dat" \
-      "$ROOT/box/clash/GeoSite.dat" "$ROOT/box/sing-box/geoip.db" \
-      "$ROOT/box/sing-box/geosite.db" "$ROOT/box/xray/geoip.dat" \
-      "$ROOT/box/xray/geosite.dat" "$ROOT/box/v2fly/geoip.dat" \
-      "$ROOT/box/v2fly/geosite.dat"
+      "$ROOT/box/clash/GeoSite.dat"
 mkdir -p "$BIN/xclash"
 : > "$MANIFEST"
 printf 'arch\t%s\n' "$ARCH" >> "$MANIFEST"
@@ -83,35 +68,6 @@ printf 'arch\t%s\n' "$ARCH" >> "$MANIFEST"
 download "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/${mihomo_asset}.gz" "$TMP/mihomo.gz"
 gunzip -c "$TMP/mihomo.gz" > "$BIN/xclash/mihomo"
 record mihomo "$MIHOMO_VERSION" "$BIN/xclash/mihomo"
-
-# sing-box
-download "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-${sing_platform}-${sing_arch}.tar.gz" "$TMP/sing-box.tar.gz"
-tar -xzf "$TMP/sing-box.tar.gz" -C "$TMP"
-cp "$(find "$TMP" -name sing-box -type f | head -n 1)" "$BIN/sing-box"
-record sing-box "$SINGBOX_VERSION" "$BIN/sing-box"
-
-# xray / v2fly (upstream zips also carry geoip.dat/geosite.dat)
-for core in xray v2fly; do
-  if [ "$core" = xray ]; then
-    url="https://github.com/XTLS/Xray-core/releases/download/${XRAY_VERSION}/${xray_asset}"
-    version=$XRAY_VERSION; member=xray
-  else
-    url="https://github.com/v2fly/v2ray-core/releases/download/${V2RAY_VERSION}/${v2ray_asset}"
-    version=$V2RAY_VERSION; member=v2ray
-  fi
-  download "$url" "$TMP/$core.zip"
-  unzip -p "$TMP/$core.zip" "$member" > "$BIN/$core"
-  record "$core" "$version" "$BIN/$core"
-  for geo in geoip.dat geosite.dat; do
-    if unzip -l "$TMP/$core.zip" | grep -q "$geo"; then
-      unzip -p "$TMP/$core.zip" "$geo" > "$ROOT/box/$core/$geo"
-    fi
-  done
-done
-
-# hysteria
-download "https://github.com/apernet/hysteria/releases/download/app%2Fv${HYSTERIA_VERSION}/hysteria-android-${hysteria_arch}" "$BIN/hysteria"
-record hysteria "$HYSTERIA_VERSION" "$BIN/hysteria"
 
 # yq (rolling prerelease upstream in box.tool upyq) + static curl (upcurl).
 # taamarin/yq publishes no amd64 asset, so x86_64 uses pinned mikefarah/yq.
@@ -133,22 +89,17 @@ if [ "${SKIP_GEO:-0}" != 1 ]; then
   download "$geo_base/country-lite.mmdb" "$ROOT/box/clash/Country.mmdb"
   download "$geo_base/geoip-lite.dat" "$ROOT/box/clash/GeoIP.dat"
   download "$geo_base/geosite.dat" "$ROOT/box/clash/GeoSite.dat"
-  download "$geo_base/geoip-lite.db" "$ROOT/box/sing-box/geoip.db"
-  download "$geo_base/geosite.db" "$ROOT/box/sing-box/geosite.db"
 fi
 
 if [ "${SKIP_DASHBOARD:-0}" != 1 ]; then
   download "https://github.com/Zephyruso/zashboard/archive/gh-pages.zip" "$TMP/zashboard.zip"
   unzip -q "$TMP/zashboard.zip" -d "$TMP/zashboard"
-  for core in clash sing-box; do
-    mkdir -p "$ROOT/box/$core/dashboard"
-    cp -a "$TMP/zashboard/zashboard-gh-pages/." "$ROOT/box/$core/dashboard/"
-  done
+  mkdir -p "$ROOT/box/clash/dashboard"
+  cp -a "$TMP/zashboard/zashboard-gh-pages/." "$ROOT/box/clash/dashboard/"
 fi
 
-chmod 0755 "$BIN/yq" "$BIN/curl" "$BIN/sing-box" "$BIN/xray" "$BIN/v2fly" \
-           "$BIN/hysteria" "$BIN/xclash/mihomo"
+chmod 0755 "$BIN/yq" "$BIN/curl" "$BIN/xclash/mihomo"
 
 echo "offline binaries for $ARCH ready:"
-du -sh "$BIN" "$ROOT/box/clash/dashboard" "$ROOT/box/sing-box/dashboard" 2>/dev/null || true
+du -sh "$BIN" "$ROOT/box/clash/dashboard" 2>/dev/null || true
 cat "$MANIFEST"
