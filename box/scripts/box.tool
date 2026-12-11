@@ -273,8 +273,8 @@ upgeox() {
     geosite_bundle="${box_dir}/clash/BundleMRS.7z"
     if upfile "${geosite_bundle}" "${geosite_url}"; then
       mkdir -p "${box_dir}/clash/mrs_tmp"
-      if "${sevenz}" e -y -o"${box_dir}/clash/mrs_tmp" "${geosite_bundle}" "*geosite.mrs" >/dev/null 2>&1 \
-          && src_mrs=$(find "${box_dir}/clash/mrs_tmp" -name geosite.mrs -type f | head -n 1) \
+      if "${sevenz}" x -y -o"${box_dir}/clash/mrs_tmp" "${geosite_bundle}" >/dev/null 2>&1 \
+          && src_mrs=$(find "${box_dir}/clash/mrs_tmp" -iname geosite.mrs -type f | head -n 1) \
           && [ -n "${src_mrs}" ] && mv "${src_mrs}" "${geosite_file}"; then
         log Info "GeoSite file updated: ${geosite_file}"
       else

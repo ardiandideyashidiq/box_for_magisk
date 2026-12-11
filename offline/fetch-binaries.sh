@@ -95,8 +95,14 @@ if [ "${SKIP_GEO:-0}" != 1 ]; then
     exit 1
   fi
   mkdir -p "$TMP/mrs"
-  "$sevenz" e -y -o"$TMP/mrs" "$TMP/BundleMRS.7z" "*geosite.mrs" >/dev/null
-  cp "$(find "$TMP/mrs" -name geosite.mrs -type f | head -n 1)" "$ROOT/box/clash/geosite.mrs"
+  "$sevenz" x -y -o"$TMP/mrs" "$TMP/BundleMRS.7z" >/dev/null
+  geosite_mrs=$(find "$TMP/mrs" -iname geosite.mrs -type f | head -n 1)
+  if [ -z "$geosite_mrs" ]; then
+    echo "geosite.mrs not found in BundleMRS.7z, archive contents:" >&2
+    find "$TMP/mrs" -type f | head -n 100 >&2
+    exit 1
+  fi
+  cp "$geosite_mrs" "$ROOT/box/clash/geosite.mrs"
 fi
 
 chmod 0755 "$BIN/yq" "$BIN/curl" "$BIN/xclash/meow"
