@@ -1,3 +1,10 @@
+#### Changelog v2.0.0 - 11-12-26
+- BREAKING: clash-only - sing-box/xray/v2fly/hysteria removed
+- BREAKING: settings.ini clean break (bin_name/bin_list/xclash_option removed); installer deletes old core data on update
+- feat: kernel switched from mihomo to meow-rs (Rust, mihomo-compatible; static musl builds, sha256-verified downloads)
+- feat: offline per-arch zips bundle meow (18-21 MB) with built-in dashboard at :9090/ui
+- fix: GeoSite loads from geosite.dat (renamed from GeoSite.dat on update); GeoIP from Country.mmdb only
+
 #### Changelog v1.11.0 - 11-12-26
 - feat: offline per-arch builds (arm64/armv7/x86_64) with prebuilt cores, yq, curl, dashboard and GeoIP/GeoSite
 - fix: installer skips download prompts when binaries are bundled
