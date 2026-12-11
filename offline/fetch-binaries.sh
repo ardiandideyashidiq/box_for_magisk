@@ -113,9 +113,15 @@ done
 download "https://github.com/apernet/hysteria/releases/download/app%2Fv${HYSTERIA_VERSION}/hysteria-android-${hysteria_arch}" "$BIN/hysteria"
 record hysteria "$HYSTERIA_VERSION" "$BIN/hysteria"
 
-# yq (rolling prerelease upstream in box.tool upyq) + static curl (upcurl)
-download "https://github.com/taamarin/yq/releases/download/prerelease/yq_android_${yq_arch}" "$BIN/yq"
-record yq "prerelease" "$BIN/yq"
+# yq (rolling prerelease upstream in box.tool upyq) + static curl (upcurl).
+# taamarin/yq publishes no amd64 asset, so x86_64 uses pinned mikefarah/yq.
+if [ "$ARCH" = x86_64 ]; then
+  download "https://github.com/mikefarah/yq/releases/download/${YQ_X86_64_VERSION}/yq_linux_amd64" "$BIN/yq"
+  record yq "${YQ_X86_64_VERSION}-mikefarah-linux_amd64" "$BIN/yq"
+else
+  download "https://github.com/taamarin/yq/releases/download/prerelease/yq_android_${yq_arch}" "$BIN/yq"
+  record yq "prerelease" "$BIN/yq"
+fi
 
 download "https://github.com/stunnel/static-curl/releases/download/${CURL_VERSION}/curl-linux-${curl_arch}-glibc-${CURL_VERSION}.tar.xz" "$TMP/curl.tar.xz"
 tar -xJf "$TMP/curl.tar.xz" -C "$TMP"
