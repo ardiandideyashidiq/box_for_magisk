@@ -46,7 +46,7 @@ esac
 download() {
   url=$1; dest=$2
   echo "== $url"
-  curl -fSL --retry 3 -o "$dest" "$url"
+  curl -fSL --retry 5 --retry-delay 5 --retry-all-errors -o "$dest" "$url"
 }
 
 record() {
