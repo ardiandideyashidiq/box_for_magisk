@@ -1,3 +1,8 @@
+#### Changelog v1.11.0 - 11-12-26
+- feat: offline per-arch builds (arm64/armv7/x86_64) with prebuilt cores, yq, curl, dashboard and GeoIP/GeoSite
+- fix: installer skips download prompts when binaries are bundled
+- ci: build-only offline-build workflow for verifying per-arch zips
+
 #### Changelog v1.10.2 - 05-09-25
 - fix(scripts): use `/system/bin/sh` and add `curl` timeout options in box.tool
 - fix: escape special characters in restore_ini sed replacement
