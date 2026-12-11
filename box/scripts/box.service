@@ -15,15 +15,12 @@ box_check_logs() {
     ts=$(date '+%Y-%m-%d_%H-%M-%S')
     log Info "Cleaning and backing up logs"
 
-    # Backup logs for each bin in bin_list
     if [ "${log_backup}" = "true" ]; then
-      for bin in "${bin_name}"; do
-          log_file="${box_run}/${bin}.log"
-          if [ -f "${log_file}" ]; then
-              mv "${log_file}" "${box_run}/${bin}_$ts.log.bak"
-              log Info "Backup: ${bin}.log → ${bin}_${ts}.log.bak"
-          fi
-      done
+      log_file="${box_run}/clash.log"
+      if [ -f "${log_file}" ]; then
+          mv "${log_file}" "${box_run}/clash_$ts.log.bak"
+          log Info "Backup: clash.log → clash_$ts.log.bak"
+      fi
     fi
 
     # Remove specific unnecessary files
@@ -36,13 +33,11 @@ box_check_logs() {
 box_bin_alive() {
   local PID=$(<"${box_pid}" 2>/dev/null)
   if ! kill -0 "$PID" >/dev/null; then
-    log Error "$(<"${box_run}/${bin_name}.log")"
-    log Error "${bin_name} service is not running."
-    log Error "please check ${bin_name}.log for more information."
+    log Error "$(<"${box_run}/clash.log")"
+    log Error "clash service is not running."
+    log Error "please check clash.log for more information."
     log Error "killing stale pid $PID"
-    for bin in "${bin_list[@]}"; do
-      killall -15 "${bin}" >/dev/null || busybox pkill -15 "${bin}" >/dev/null 2>&1 
-    done
+    killall -15 clash >/dev/null || busybox pkill -15 clash >/dev/null 2>&1
     "${scripts_dir}/box.iptables" disable >/dev/null 2>&1
     [ -f "${box_pid}" ] && rm -f "${box_pid}"
     exit 1
@@ -64,10 +59,8 @@ box_run_crontab() {
       if [ -n "${interva_update}" ]; then
         log Debug "Crontab interval: ${interva_update}."
         echo "${interva_update} ${scripts_dir}/box.tool geosub" >> "${box_run}/root"
-        log Info "${bin_name} geox updates: ${update_geo}."
-        if [ "${bin_name}" = "clash" ]; then
-          log Info "${bin_name} subscription update: ${update_subscription}."
-        fi
+        log Info "clash geox updates: ${update_geo}."
+        log Info "clash subscription update: ${update_subscription}."
       else
         log Debug "Crontab interval is empty, skipping Geox & Subscription schedule setup."
       fi
@@ -82,30 +75,27 @@ box_run_crontab() {
 }
 
 xclash() {
-  local xclash_option="${xclash_option:-mihomo}"
-  # default to "mihomo" if xclash_option is not set
-  current_clash="$(readlink "${bin_dir}/clash")"
-
-  if [ "$current_clash" != "${bin_dir}/xclash/${xclash_option}" ]; then
-    if [ -f "${bin_dir}/xclash/${xclash_option}" ]; then
-      if ! ln -sf "${bin_dir}/xclash/${xclash_option}" "${bin_dir}/clash"; then
-        log Error "Failed to use ${xclash_option}"
+  local target="${bin_dir}/xclash/mihomo"
+  if [ "$(readlink "${bin_dir}/clash")" != "$target" ]; then
+    if [ -f "$target" ]; then
+      if ! ln -sf "$target" "${bin_dir}/clash"; then
+        log Error "Failed to link clash -> xclash/mihomo"
         return 1
       fi
     else
       mkdir -p "${bin_dir}/xclash"
-      log Error "${bin_dir}/xclash/${xclash_option} file not found"
+      log Error "$target file not found"
       return 1
     fi
   fi
-  log Info "xclash [ $xclash_option ] setup completed"
+  log Info "xclash [ mihomo ] setup completed"
   return 0
 }
 
 box_ownership() {
   # Set ownership and permission of kernel directory
   chown -R ${box_user_group} ${box_dir}
-  chmod -R 644 ${box_dir}/${bin_name}
+  chmod -R 644 ${box_dir}/clash
 
   chown ${box_user_group} ${bin_path}
   chmod 6755 ${bin_path}
@@ -126,8 +116,8 @@ box_permission() {
       log Debug "automatically changed to [ root:net_admin ], restart box"
       exit 1
     fi
-    log Error "Kernel [ ${bin_name} ] is missing."
-    log Error "Please download the [ ${bin_name} ] kernel and place it in the ${bin_dir}/ directory."
+    log Error "Kernel [ clash ] is missing."
+    log Error "Please download the [ clash ] kernel and place it in the ${bin_dir}/ directory."
     log Debug "exec 'su -c /data/adb/box/scripts/box.tool upkernel' in terminal"
     exit 1
   fi
@@ -140,20 +130,10 @@ box_check_bin() {
   fi
 
   local version_output
-  case "${bin_name}" in
-    clash)
-      version_output=$("${bin_path}" -v 2>/dev/null) || {
-        log Error "${bin_name} version information not available."
-        exit 1
-        }
-      ;;
-    *)
-      version_output=$("${bin_path}" version 2>/dev/null) || {
-        log Error "${bin_name} version information not available."
-        exit 1
-        }
-      ;;
-  esac
+  version_output=$("${bin_path}" -v 2>/dev/null) || {
+    log Error "clash version information not available."
+    exit 1
+    }
 
   log Info "${version_output}"
 }
@@ -170,119 +150,6 @@ box_check_bin() {
       # exit 1
   # fi
 # }
-
-prepare_singbox() {
-  # Check configuration file
-  if ! [ -f "${sing_config}" ]; then
-    log Error "Configuration file ${sing_config} not found"
-    exit 1
-  else
-    log Info "Config ${sing_config} found"
-  fi
-
-  # Check yq
-  yq="yq"
-  if ! command -v yq &>/dev/null; then
-    if [ ! -e "${box_dir}/bin/yq" ]; then
-      log Debug "yq file not found, starting download from GitHub"
-      ${scripts_dir}/box.tool upyq
-    fi
-    yq="${box_dir}/bin/yq"
-  fi
-
-  # Set auto_detect_interface/auto_route
-  ${yq} '.route.auto_detect_interface = true' -i --output-format=json "${sing_config}"
-  ${yq} '(.inbounds[] | select(.type == "tun") | .auto_route) |= true' -i --output-format=json "${sing_config}"
-
-  # Format sing-box configuration
-  if ${bin_path} format -w -D "${box_dir}/${bin_name}" -C "${box_dir}/${bin_name}" > "${box_run}/${bin_name}.log" 2>&1; then
-    # Set auto_route based on network_mode
-    if [[ "${network_mode}" == @(mixed|tun) ]]; then
-      # Check if "type" is "tun" in configuration
-      if ! busybox grep -q '"type": "tun"' "${sing_config}"; then
-        # Add "tun" configuration if missing
-        ${yq} '.inbounds += [{
-          "type": "tun",
-          "tag": "tun-in",
-          "interface_name": "sing",
-          "address": ["172.18.0.1/30","fdfe:dcba:9876::1/126"],
-          "mtu": 9000,
-          "stack": "mixed",
-          "auto_route": true,
-          "strict_route": true,
-          "auto_redirect": true,
-          "include_android_user": [0,10,999],
-          "include_package": [],
-          "exclude_package": []
-        }]' -i --output-format=json "${sing_config}"
-        log Debug "[Tun] configuration added to ${sing_config}"
-      fi
-    else
-      # Set auto_route to false for non-"tun" network_mode
-      sed -i 's/auto_route": true/auto_route": false/g' "${box_dir}/sing-box/"*.json
-      # Set auto_detect_interface to false
-      sed -i 's/"auto_detect_interface": true/"auto_detect_interface": false/g' "${box_dir}/sing-box/"*.json
-
-      # Check if "type" is "tproxy" in configuration
-      if ! busybox grep -q '"type": "tproxy"' "${sing_config}"; then
-        # Add "tproxy" configuration if missing
-        ${yq} '.inbounds += [{
-          "type": "tproxy",
-          "tag": "tproxy-in",
-          "listen": "::",
-          "listen_port": '"${tproxy_port}"'
-        }]' -i --output-format=json "${sing_config}"
-        log Debug "[Tproxy] configuration added to ${sing_config}"
-      fi
-
-      # del tun
-      ${yq} 'del(.inbounds[] | select(.type == "tun"))' -i --output-format=json "${sing_config}"
-
-      # Sync tproxy port in sing-box configuration
-      for file in "${box_dir}/sing-box/"*.json; do
-        if busybox grep -q '"type": "tproxy"' "${file}"; then
-          ${yq} '(.inbounds[] | select(.type == "tproxy") | .listen_port) = '"${tproxy_port}" -i --output-format=json "${file}"
-        fi
-      done
-    fi
-
-    # add exclude_package/include_package for tun
-    "${yq}" '(.inbounds[] | select(.type == "tun") | .include_package) = []' -i --output-format=json "${sing_config}"
-    "${yq}" '(.inbounds[] | select(.type == "tun") | .exclude_package) = []' -i --output-format=json "${sing_config}"
-    [[ ${proxy_mode} = "blacklist" || ${proxy_mode} = "black" ]] && mode="exclude" || mode="include"
-
-    # Clean up the "0:" prefix and insert one by one into the config
-    for raw in "${packages_list[@]}"; do
-      package=$(echo "$raw" | cut -d':' -f2)
-      "${yq}" eval '(.inbounds[] | select(.type == "tun") | .'${mode}'_package) += ["'${package}'"]' -i --output-format=json "${sing_config}"
-    done
-
-    # Add "redirect" configuration based on network_mode
-    if [[ "${network_mode}" == @(mixed|enhance|redirect) ]]; then
-      if ! busybox grep -q '"type": "redirect"' "${sing_config}"; then
-        # Add "redirect" configuration if missing
-        ${yq} '.inbounds += [{
-          "type": "redirect",
-          "tag": "redirect-in",
-          "listen": "::",
-          "listen_port": '"${redir_port}"'
-        }]' -i --output-format=json "${sing_config}"
-        log Debug "[Redirect] configuration added to ${sing_config}"
-      fi
-
-      # Sync redir_port port in sing-box configuration
-      for file in "${box_dir}/sing-box/"*.json; do
-        if busybox grep -q '"type": "redirect"' "${file}"; then
-          ${yq} '(.inbounds[] | select(.type == "redirect") | .listen_port) = '"${redir_port}" -i --output-format=json "${file}"
-        fi
-      done
-    fi
-  else
-    log Error "$(<"${box_run}/${bin_name}.log")"
-    log Error "Configuration failed. Please check the ${box_run}/${bin_name}.log file."
-    exit 1
-  fi
-}
 
 prepare_clash() {
   # check configuration file
@@ -399,149 +266,24 @@ prepare_clash() {
 }
 
 prop_description() {
-  sed -Ei "s/^description=(\[.*][[:space:]]*)?/description=[ $current_time | ⚠️ Your $bin_name configuration has an error, check the log for more details ] /g" "$PROPFILE"
+  sed -Ei "s/^description=(\[.*][[:space:]]*)?/description=[ $current_time | ⚠️ Your clash configuration has an error, check the log for more details ] /g" "$PROPFILE"
 }
 
 box_run_bin() {
-  log Info "client-list: [ ${bin_list[*]} ]"
-  log Info "choose: ${bin_name}, start the service."
+  log Info "choose: clash (mihomo), start the service."
   ulimit -SHn 1000000
-  # Use ulimit to limit the memory usage of a process to 200MB
-  # ulimit -v 200000  # Set the virtual memory limit in KB
-  case "${bin_name}" in
-    hysteria)
-      # sync port
-      if [ -f "${hysteria_config}" ]; then
-        sed -i -e "/tcpTProxy:/,/listen:/s/listen: :.*/listen: :${tproxy_port}/" "${hysteria_config}"
-        sed -i -e "/udpTProxy:/,/listen:/s/listen: :.*/listen: :${tproxy_port}/" "${hysteria_config}"
-        sed -i -e "/tcpRedirect:/,/listen:/s/listen: :.*/listen: :${redir_port}/" "${hysteria_config}"
-      fi
-
-      case "${network_mode}" in
-        redirect|tproxy|enhance)
-          # do nothing
-          ;;
-        *)
-          sed -i 's/\(network_mode=\)\"[^\"]*\"/\1"tproxy"/g' ${settings}
-          ;;
-      esac
-
-      nohup busybox setuidgid "${box_user_group}" "${bin_path}" -c "${hysteria_config}" > "${bin_log}" 2>&1 &
-      PID=$!
-
-      sleep 1
-
-      # Cek apakah proses benar-benar berjalan
-      if kill -0 "${PID}" 2>/dev/null; then
-        echo -n "${PID}" > "${box_pid}"
-      else
-        prop_description
-        log Error "$(cat "${box_run}/${bin_name}.log")"
-        log Error "Configuration failed. Please check the log file: ${box_run}/${bin_name}.log"
-        exit 1
-      fi
-      ;;
-    sing-box)
-      prepare_singbox
-      if ${bin_path} check -D "${box_dir}/${bin_name}" -c "${sing_config}" > "${box_run}/${bin_name}.log" 2>&1; then
-        nohup busybox setuidgid "${box_user_group}" "${bin_path}" run -D "${box_dir}/${bin_name}" -c "${sing_config}" > "${bin_log}" 2>&1 &
-        PID=$!
-        echo -n $PID > "${box_pid}"
-        sleep 1
-      else
-        prop_description
-        log Error "$(<"${box_run}/${bin_name}.log")"
-        log Error "configuration failed. Please check the ${box_run}/${bin_name}.log file."
-        exit 1
-      fi
-      ;;
-    clash)
-      prepare_clash
-      if ${bin_path} -t -d "${box_dir}/${bin_name}" -f "${clash_config}" > "${box_run}/${bin_name}.log" 2>&1; then
-        nohup busybox setuidgid "${box_user_group}" "${bin_path}" -d "${box_dir}/${bin_name}" -f "${clash_config}" > "${bin_log}" 2>&1 &
-        PID=$!
-        echo -n $PID > "${box_pid}"
-        sleep 1
-      else
-        prop_description
-        log Error "$(<"${box_run}/${bin_name}.log")"
-        log Error "configuration failed. Please check the ${box_run}/${bin_name}.log file."
-        exit 1
-      fi
-      ;;
-    xray)
-      # set network_mode variable value to "tproxy"
-      if [[ "${network_mode}" != "tproxy" ]]; then
-        sed -i 's/\(network_mode=\)\"[^\"]*\"/\1"tproxy"/g' ${settings}
-      fi
-
-      # check configuration file
-      if [ ! -f "${xray_config}" ]; then
-        log Error "No configuration file found in ${xray_config}"
-        exit 1
-      else
-        # sync port
-        if [[ "${xray_config}" == *.yaml ]]; then
-          ${box_dir}/bin/yq '(.inbounds[] | select(.protocol == "dokodemo-door") | .port) = '"${tproxy_port}"'' -i --output-format=yaml "${xray_config}" >/dev/null 2>&1
-        elif [[ "${xray_config}" == *.json ]]; then
-          ${box_dir}/bin/yq '(.inbounds[] | select(.protocol == "dokodemo-door") | select(.tag == "tproxy-in") | .port) = '"${tproxy_port}" -i --output-format=json "${xray_config}" >/dev/null 2>&1
-        fi
-        log Info "Configuration file located in ${xray_config}"
-      fi
-
-      # run xray
-      export XRAY_LOCATION_ASSET="${box_dir}/${bin_name}"
-      if ${bin_path} -test -confdir "${box_dir}/${bin_name}" > "${box_run}/${bin_name}.log" 2>&1; then
-        nohup busybox setuidgid "${box_user_group}" "${bin_path}" run -confdir "${box_dir}/${bin_name}" > "${bin_log}" 2>&1 &
-        PID=$!
-        echo -n $PID > "${box_pid}"
-        sleep 1
-      else
-        prop_description
-        log Error "$(<"${box_run}/${bin_name}.log")"
-        log Error "configuration failed. Please check the ${box_run}/${bin_name}.log file."
-        exit 1
-      fi
-      ;;
-    v2fly)
-      # set network_mode variable value to "tproxy"
-      if [[ "${network_mode}" != "tproxy" ]]; then
-        sed -i 's/\(network_mode=\)\"[^\"]*\"/\1"tproxy"/g' ${settings}
-      fi
-
-      # check configuration file
-      if [ ! -f "${v2fly_config}" ]; then
-        log Error "No configuration file found in ${v2fly_config}"
-        exit 1
-      else
-        # sync port
-        if [[ "${v2fly_config}" == *.yaml ]]; then
-          ${box_dir}/bin/yq '(.inbounds[] | select(.protocol == "dokodemo-door") | .port) = '"${tproxy_port}"'' -i --output-format=yaml "${v2fly_config}" >/dev/null 2>&1
-        elif [[ "${v2fly_config}" == *.json ]]; then
-          ${box_dir}/bin/yq '(.inbounds[] | select(.protocol == "dokodemo-door") | select(.tag == "tproxy-in") | .port) = '"${tproxy_port}" -i --output-format=json "${v2fly_config}" >/dev/null 2>&1
-        fi
-        log Info "Configuration file located in ${v2fly_config}"
-      fi
-
-      # run v2ray
-      export V2RAY_LOCATION_ASSET="${box_dir}/${bin_name}"
-      if ${bin_path} test -d "${box_dir}/${bin_name}" > "${box_run}/${bin_name}.log" 2>&1; then
-        nohup busybox setuidgid "${box_user_group}" "${bin_path}" run -d "${box_dir}/${bin_name}" > "${bin_log}" 2>&1 &
-        PID=$!
-        echo -n $PID > "${box_pid}"
-        sleep 1
-      else
-        prop_description
-        log Error "$(<"${box_run}/${bin_name}.log")"
-        log Error "configuration failed. Please check the ${box_run}/${bin_name}.log file."
-        exit 1
-      fi
-      ;;
-    *)
-      log Error "[ ${bin_name} ] unknown binary."
-      exit 1
-      ;;
-  esac
+  prepare_clash
+  if ${bin_path} -t -d "${box_dir}/clash" -f "${clash_config}" > "${box_run}/clash.log" 2>&1; then
+    nohup busybox setuidgid "${box_user_group}" "${bin_path}" -d "${box_dir}/clash" -f "${clash_config}" > "${bin_log}" 2>&1 &
+    PID=$!
+    echo -n $PID > "${box_pid}"
+    sleep 1
+  else
+    prop_description
+    log Error "$(<"${box_run}/clash.log")"
+    log Error "configuration failed. Please check the ${box_run}/clash.log file."
+    exit 1
+  fi
 }
 
 box_cgroup() {
@@ -553,7 +295,7 @@ box_cgroup() {
       if ${scripts_dir}/box.tool "${cgroup_attr}"; then
         true
       else
-        log Warning "failed to enable ${cgroup_attr} for ${bin_name}."
+        log Warning "failed to enable ${cgroup_attr} for clash."
         log Warning "cgroups ${cgroup_attr} is turned off"
         sed -i -E "/cgroup_${cgroup_attr}/ s/(true)/false/" "${settings}"
       fi
@@ -568,15 +310,15 @@ box_cgroup() {
 # This script retrieves information about a running binary process and logs it to a log file.
 box_bin_status() {
   # Get the process ID of the binary
-  local PID=$(busybox pidof ${bin_name})
+  local PID=$(busybox pidof clash)
 
   if [ -z "$PID" ]; then
-    log Error "${bin_name} is not running."
+    log Error "clash is not running."
     return 1
   fi
 
-  stack=$(if [ "${bin_name}" != "clash" ]; then find "/data/adb/box/sing-box" -type f -name "*.json" -exec busybox awk -F'"' '/"stack"/{print $4}' {} +; else busybox awk '!/^ *#/ && /stack: / { print $2;found=1; exit}' "${clash_config}"; fi)
-  TOAST=1 log Info "${bin_name} service is running."
+  stack=$(busybox awk '!/^ *#/ && /stack: / { print $2;found=1; exit}' "${clash_config}")
+  TOAST=1 log Info "clash service is running."
 
   log Info "proxy: ${proxy_mode} + network: ${network_mode} + $(if [[ "${network_mode}" == @(mixed|tun) ]]; then echo "stack: ${stack}"; fi)"
 
@@ -593,9 +335,9 @@ box_bin_status() {
   user_group=$(stat -c %U:%G /proc/$PID)
 
   # Log the information
-  log Info "${bin_name} has started with the '${user_group}' user group."
-  log Info "${bin_name} status: ${state} (PID: $PID)"
-  log Info "${bin_name} memory usage: ${bin_rss}, swap: ${bin_swap}"
+  log Info "clash has started with the '${user_group}' user group."
+  log Info "clash status: ${state} (PID: $PID)"
+  log Info "clash memory usage: ${bin_rss}, swap: ${bin_swap}"
 
   # Get the CPU usage of the binary
   cpu=$(ps -p $PID -o %cpu | busybox awk 'NR==2{print $1}' 2>/dev/null)
@@ -604,15 +346,15 @@ box_bin_status() {
   core=$(busybox awk '{print $39}' /proc/$PID/stat 2>/dev/null)
 
   if [ -n "${cpu}" ]; then
-    log Info "${bin_name} CPU usage: ${cpu}%"
+    log Info "clash CPU usage: ${cpu}%"
   else
-    log Info "${bin_name} CPU usage: not available"
+    log Info "clash CPU usage: not available"
   fi
   if [ -n "${cpus_allowed}" ]; then
-    log Info "${bin_name} list of allowed CPUs : ${cpus_allowed}"
-    log Info "${bin_name} process $PID last ran on CPU core: ${core}"
+    log Info "clash list of allowed CPUs : ${cpus_allowed}"
+    log Info "clash process $PID last ran on CPU core: ${core}"
   else
-    log Info "${bin_name} Which CPU running on : not available"
+    log Info "clash Which CPU running on : not available"
   fi
 
   # Check battery temperature
@@ -620,11 +362,11 @@ box_bin_status() {
   log Info "battery temperature: ${temperature_celsius}°C"
 
   # Get the running time of the binary
-  running_time=$(busybox ps -o comm,etime | grep ${bin_name} | busybox awk '{print $2}')
+  running_time=$(busybox ps -o comm,etime | grep clash | busybox awk '{print $2}')
   if [ -n "${running_time}" ]; then
-    log Info "${bin_name} running time: ${running_time}"
+    log Info "clash running time: ${running_time}"
   else
-    log Info "${bin_name} running time: not available."
+    log Info "clash running time: not available."
   fi
   # local IP
   localIP=($(ip -4 a | awk '/inet / && !/127.0.0.1/ { split($2, a, "/"); print a[1] }'))
@@ -635,7 +377,7 @@ box_bin_status() {
 
   # Save the process ID to the pid file
   if [ -n "$PID" ]; then
-    sed -Ei "s/^description=(\[.*][[:space:]]*)?/description=[ $current_time | ⭕ $bin_name service is running!!! ] /g" "$PROPFILE"
+    sed -Ei "s/^description=(\[.*][[:space:]]*)?/description=[ $current_time | ⭕ clash service is running!!! ] /g" "$PROPFILE"
     echo -n "$PID" > "${box_pid}"
   fi
 }
@@ -662,16 +404,8 @@ start_box() {
     } | tee -a "${box_log}" >/dev/null 2>&1
   fi
 
-  # Update iptables if bin_name is still running
-  # PIDS=("clash" "xray" "sing-box" "v2fly")
-  PIDS=("${bin_list[@]}")
-  PID=""
-  i=0
-
-  while [ -z "$PID" ] && [ "$i" -lt "${#PIDS[@]}" ]; do
-    PID=$(busybox pidof "${PIDS[$i]}")
-    i=$((i+1))
-  done
+  # Update iptables if clash is still running
+  PID=$(busybox pidof clash)
 
   if [ -n "$PID" ]; then
     pid_name="${box_dir}/run/pid_name.txt"
@@ -684,29 +418,8 @@ start_box() {
     exit 1
   fi
 
-  # Checks if bin_name is defined
-  case "${bin_name}" in
-    clash|xray|sing-box|v2fly|hysteria)
-      log Info "Good day"
-      [ "${bin_name}" = "clash" ] && {
-        xclash || exit 1
-      }
-      ;;
-    *)
-      log Error "bin_name: [ ${bin_name} ] unknown not defined."
-      exit 1
-      ;;
-  esac
-
-  # apk manager check
-  # versionName=$(dumpsys package xyz.chz.bfm | grep versionName | busybox awk -F '=' '{print $2}' | sed 's/-.*//')
-  # if [[ -n "${versionName}" && $(echo "${versionName}" | busybox awk '{print ($1 < 1.13)}') -eq 1 ]]; then
-    # log Error "Update BFR Manager Apps, Use version 1.13.+"
-    # log Error "current version: ${versionName}"
-    # exit 1
-  # else
-    # [ -n "${versionName}" ] && log Info "BFR Manager: ${versionName}"
-  # fi
+  log Info "Good day"
+  xclash || exit 1
 
   # busybox check
   busybox_code=$(busybox | busybox grep -oE '[0-9.]*' | head -n 1)
@@ -770,35 +483,29 @@ start_box() {
 
 stop_box() {
   stop_cron
-  # Kill each binary using a loop
-  for bin in "${bin_list[@]}"; do
-    # Check if the binary is running using pgrep
-    if busybox pgrep "${bin}" >/dev/null; then
-      # Use `busybox pkill` to kill the binary with signal 15, otherwise use `killall`.
-      if busybox pkill -15 "${bin}" >/dev/null; then
-        : # Do nothing if busybox pkill is successful
-      else
-        killall -15 "${bin}" >/dev/null || kill -15 "$(busybox pidof "${bin}")" >/dev/null 2>&1
-      fi
+  if busybox pgrep clash >/dev/null; then
+    # Use `busybox pkill` to kill the binary with signal 15, otherwise use `killall`.
+    if ! busybox pkill -15 clash >/dev/null; then
+      killall -15 clash >/dev/null || kill -15 "$(busybox pidof clash)" >/dev/null 2>&1
     fi
-  done
+  fi
   # Check if the binary has stopped
   sleep 0.5
-  if ! busybox pidof "${bin_name}" >/dev/null; then
+  if ! busybox pidof "clash" >/dev/null; then
     # Delete the `box.pid` file if it exists
     if [ -f "${box_pid}" ]; then
       rm -f "${box_pid}"
     fi
-    log Warning "${bin_name} shutting down, service is stopped."
-    TOAST=1 log Warning "${bin_name} disconnected."
+    log Warning "clash shutting down, service is stopped."
+    TOAST=1 log Warning "clash disconnected."
 
     [ -t 1 ] && echo -e "${white}━━━━━━━━━━━━━━━━━━${normal}"
   else
-    log Warning "${bin_name} Not stopped; may still be shutting down or failed to shut down."
+    log Warning "clash Not stopped; may still be shutting down or failed to shut down."
     force_stop
   fi
 
-  sed -Ei "s/^description=(\[.*][[:space:]]*)?/description=[ $current_time | ❌ $bin_name shutting down, service is stopped !!! ] /g" "$PROPFILE"
+  sed -Ei "s/^description=(\[.*][[:space:]]*)?/description=[ $current_time | ❌ clash shutting down, service is stopped !!! ] /g" "$PROPFILE"
 }
 
 stop_cron() {
@@ -815,20 +522,16 @@ fi
 force_stop() {
   # try forcing it to shut down.
   log Warning "try forcing it to shut down."
-  for bin in "${bin_list[@]}"; do
-    # Use `busybox pkill` to kill the binary with signal 9, otherwise use `killall`.
-    if busybox pkill -9 "${bin}"; then
-      : # Do nothing if busybox pkill is successful
+  # Use `busybox pkill` to kill the binary with signal 9, otherwise use `killall`.
+  if ! busybox pkill -9 clash; then
+    if command -v killall >/dev/null; then
+      killall -9 clash >/dev/null || true
     else
-      if command -v killall >/dev/null; then
-        killall -9 "${bin}" >/dev/null || true
-      else
-        pkill -9 "${bin}" >/dev/null || true
-      fi
+      pkill -9 clash >/dev/null || true
     fi
-  done
+  fi
   sleep 0.5
-  if ! busybox pidof "${bin_name}" >/dev/null; then
+  if ! busybox pidof "clash" >/dev/null; then
     log Warning "done, YOU can sleep peacefully."
     rm -f "${box_pid}"
   fi
@@ -858,14 +561,11 @@ case "$1" in
     start_box && "${scripts_dir}/box.iptables" renew
     ;;
   status)
-    if busybox pidof "${bin_name}" >/dev/null; then
-      case "${bin_name}" in
-        clash) echo "${yellow}$("${bin_path}" -v)${normal}";;
-        *) echo "${yellow}$("${bin_path}" version)${normal}";;
-      esac
+    if busybox pidof clash >/dev/null; then
+      echo "${yellow}$("${bin_path}" -v)${normal}"
       box_bin_status
     else
-      log Warning "${bin_name} shutting down, service is stopped."
+      log Warning "clash shutting down, service is stopped."
     fi
     ;;
   cron)

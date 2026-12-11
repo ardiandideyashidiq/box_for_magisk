@@ -80,7 +80,7 @@ chmod ugo+x ${service_dir}/box_service.sh $MODPATH/uninstall.sh /data/adb/box/sc
 # (box.service re-checks permissions at start regardless).
 OFFLINE_BUILD=false
 [ -f /data/adb/box/bin/.offline ] && OFFLINE_BUILD=true
-for bundled_bin in yq curl sing-box xray v2fly hysteria xclash/mihomo xclash/premium; do
+for bundled_bin in yq curl xclash/mihomo; do
   [ -f "/data/adb/box/bin/${bundled_bin}" ] && chmod 0755 "/data/adb/box/bin/${bundled_bin}"
 done
 
@@ -144,7 +144,7 @@ find_bin() {
     case "$bin" in
       yq) action="upyq" ;;
       curl) action="upcurl" ;;
-      *) action="all $bin" ;;
+      *) action="all" ;;
     esac
 
   START_TIME=$(date +%s)
@@ -173,7 +173,7 @@ find_bin() {
   }
 
   # List of binaries to check
-  for bin in yq curl sing-box v2fly xray hysteria; do
+  for bin in yq curl; do
     timeout 1 getevent -cl >/dev/null
 
     if check_bin "$bin"; then
@@ -214,7 +214,7 @@ restore_ini() {
   target_ini="/data/adb/box/settings.ini"
   
   # List of keys to restore (separate with spaces)
-  keys="network_mode bin_name ipv6 xclash_option renew update_subscription subscription_url_clash subscription_url_singbox name_clash_config clash_config name_provide_clash_config clash_provide_path enable_network_service_control use_module_on_wifi_disconnect use_module_on_wifi use_ssid_matching use_wifi_list_mode wifi_ssids_list inotify_log_enabled"
+  keys="network_mode ipv6 renew update_subscription subscription_url_clash name_clash_config clash_config name_provide_clash_config clash_provide_path enable_network_service_control use_module_on_wifi_disconnect use_module_on_wifi use_ssid_matching use_wifi_list_mode wifi_ssids_list inotify_log_enabled"
   
   for key in $keys; do
       value=$(grep "^$key=" "$backup_ini")
@@ -265,16 +265,12 @@ timeout 1 getevent -cl >/dev/null
 # Restore backup configurations if present
 if [ "${backup_box}" = "true" ]; then
   ui_print "— Restoring configurations..."
-  ui_print "     ↳  xray"
-  ui_print "     ↳  hysteria"
   ui_print "     ↳  clash"
-  ui_print "     ↳  sing-box"
-  ui_print "     ↳  v2fly"
   restore_config() {
     config_dir="$1"
     [ -d "${temp_dir}/${config_dir}" ] && cp -rf "${temp_dir}/${config_dir}/"* "/data/adb/box/${config_dir}/"
   }
-  for dir in clash xray v2fly sing-box hysteria; do
+  for dir in clash; do
     restore_config "$dir"
   done
 
@@ -286,7 +282,7 @@ if [ "${backup_box}" = "true" ]; then
     fi
   }
 
-  for kernel in curl yq xray sing-box v2fly hysteria xclash/mihomo xclash/premium; do
+  for kernel in curl yq xclash/mihomo; do
     restore_kernel "$kernel"
   done
 
@@ -304,6 +300,16 @@ if [ "${backup_box}" = "true" ]; then
   cp -rf "${temp_dir}/crontab.cfg" "/data/adb/box/crontab.cfg"
   cp -rf "${temp_dir}/package.list.cfg" "/data/adb/box/package.list.cfg"
 fi
+
+# Clash-only build: drop configs/binaries of removed cores from previous
+# installs so /data/adb/box only carries clash data going forward.
+if [ -d /data/adb/box/sing-box ] || [ -d /data/adb/box/xray ] || [ -d /data/adb/box/v2fly ] || [ -d /data/adb/box/hysteria ]; then
+  ui_print "— Removing old non-clash cores (clash-only build)"
+fi
+for old_core in sing-box xray v2fly hysteria; do
+  rm -rf "/data/adb/box/${old_core}" "/data/adb/box/bin/${old_core}"
+done
+rm -f /data/adb/box/bin/xclash/premium
 
 # create_resolv() {
   # # Check if the resolv.conf file exists

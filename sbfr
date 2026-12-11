@@ -22,7 +22,7 @@ help() {
     echo -e "  ${YELLOW}i <args>${RESET} : Run command to box.iptables with extra arguments"
     echo -e "  ${YELLOW}t <args>${RESET} : Run tools from box.tool with extra arguments"
     echo -e "  ${YELLOW}u${RESET}        : API to upgrade core[clash] (POST to /upgrade)"
-    echo -e "  ${YELLOW}x${RESET}        : API to upgrade Dashboard UI [clash/sing] (POST to /upgrade/ui)"
+    echo -e "  ${YELLOW}x${RESET}        : API to upgrade Dashboard UI [clash] (POST to /upgrade/ui)"
     echo -e "  ${YELLOW}r${RESET}        : API to restart Box[clash] (POST to /restart)"
     echo -e "  ${YELLOW}help${RESET}     : Show this help message"
 }
