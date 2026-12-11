@@ -95,8 +95,8 @@ if [ "${SKIP_GEO:-0}" != 1 ]; then
     exit 1
   fi
   mkdir -p "$TMP/mrs"
-  "$sevenz" e -y -o"$TMP/mrs" "$TMP/BundleMRS.7z" geosite.mrs >/dev/null
-  cp "$TMP/mrs/geosite.mrs" "$ROOT/box/clash/geosite.mrs"
+  "$sevenz" e -y -o"$TMP/mrs" "$TMP/BundleMRS.7z" "*geosite.mrs" >/dev/null
+  cp "$(find "$TMP/mrs" -name geosite.mrs -type f | head -n 1)" "$ROOT/box/clash/geosite.mrs"
 fi
 
 chmod 0755 "$BIN/yq" "$BIN/curl" "$BIN/xclash/meow"
