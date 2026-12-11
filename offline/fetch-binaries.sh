@@ -3,7 +3,7 @@
 # box/, mirroring exactly where box/scripts/box.tool installs downloads
 # on-device:
 #   box/bin/{yq,curl,xclash/meow}
-#   box/clash/{Country.mmdb,geosite.mrs}   (via box.tool geox)
+#   box/clash/{Country.mmdb,geosite.dat}   (via box.tool geox)
 # The dashboard is meow's built-in UI at :9090/ui, so no dashboard payload
 # is bundled. Also writes box/bin/.offline (arch + versions + sha256 of
 # each binary); customize.sh uses it to recognise an offline build and
@@ -48,7 +48,7 @@ record() {
 
 # Clean previously fetched artifacts so archs never mix in one build.
 rm -f "$BIN/yq" "$BIN/curl" "$BIN/xclash/meow" "$BIN/xclash/LICENSE-meow"
-rm -f "$ROOT/box/clash/Country.mmdb" "$ROOT/box/clash/geosite.mrs"
+rm -f "$ROOT/box/clash/Country.mmdb" "$ROOT/box/clash/geosite.dat"
 mkdir -p "$BIN/xclash"
 : > "$MANIFEST"
 printf 'arch\t%s\n' "$ARCH" >> "$MANIFEST"
@@ -84,25 +84,7 @@ record curl "$CURL_VERSION" "$BIN/curl"
 
 if [ "${SKIP_GEO:-0}" != 1 ]; then
   download "https://github.com/MetaCubeX/meta-rules-dat/raw/release/country-lite.mmdb" "$ROOT/box/clash/Country.mmdb"
-  # upstream ships geosite.mrs only inside BundleMRS.7z (no single-file asset)
-  download "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/BundleMRS.7z" "$TMP/BundleMRS.7z"
-  if command -v 7z >/dev/null; then
-    sevenz=7z
-  elif command -v 7za >/dev/null; then
-    sevenz=7za
-  else
-    echo "7z (p7zip) is required to extract geosite.mrs from BundleMRS.7z" >&2
-    exit 1
-  fi
-  mkdir -p "$TMP/mrs"
-  "$sevenz" x -y -o"$TMP/mrs" "$TMP/BundleMRS.7z" >/dev/null
-  geosite_mrs=$(find "$TMP/mrs" -iname geosite.mrs -type f | head -n 1)
-  if [ -z "$geosite_mrs" ]; then
-    echo "geosite.mrs not found in BundleMRS.7z, archive contents:" >&2
-    find "$TMP/mrs" -type f | head -n 100 >&2
-    exit 1
-  fi
-  cp "$geosite_mrs" "$ROOT/box/clash/geosite.mrs"
+  download "https://github.com/MetaCubeX/meta-rules-dat/raw/release/geosite.dat" "$ROOT/box/clash/geosite.dat"
 fi
 
 chmod 0755 "$BIN/yq" "$BIN/curl" "$BIN/xclash/meow"

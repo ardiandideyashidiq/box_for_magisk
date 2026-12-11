@@ -310,9 +310,14 @@ for old_core in sing-box xray v2fly hysteria; do
   rm -rf "/data/adb/box/${old_core}" "/data/adb/box/bin/${old_core}"
 done
 rm -f /data/adb/box/bin/xclash/premium /data/adb/box/bin/xclash/mihomo
-# meow replaces mihomo: built-in dashboard only, geosite.mrs + mmdb geodata only
+# meow replaces mihomo: built-in dashboard only, MMDB GeoIP only.
+# GeoIP.dat is not read by meow; GeoSite.dat (capitalised, mihomo-era) is
+# renamed to the lowercase geosite.dat meow looks for.
 rm -rf /data/adb/box/clash/dashboard
-rm -f /data/adb/box/clash/GeoSite.dat /data/adb/box/clash/GeoIP.dat
+rm -f /data/adb/box/clash/GeoIP.dat
+if [ -f /data/adb/box/clash/GeoSite.dat ] && [ ! -f /data/adb/box/clash/geosite.dat ]; then
+  mv /data/adb/box/clash/GeoSite.dat /data/adb/box/clash/geosite.dat
+fi
 
 # create_resolv() {
   # # Check if the resolv.conf file exists

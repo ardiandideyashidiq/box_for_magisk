@@ -2,5 +2,5 @@
 box/bin/*
 !box/bin/.bin
 box/clash/Country.mmdb
-box/clash/geosite.mrs
+box/clash/geosite.dat
 box_for_root-*.zip

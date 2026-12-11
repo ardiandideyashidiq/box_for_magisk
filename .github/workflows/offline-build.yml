@@ -64,7 +64,7 @@ jobs:
             for f in xclash/meow; do
               file "box/bin/$f" | grep -q "$want" || { echo "WRONG ARCH: box/bin/$f"; file "box/bin/$f"; exit 1; }
             done
-            test -s box/clash/geosite.mrs && test -s box/clash/Country.mmdb \
+            test -s box/clash/geosite.dat && test -s box/clash/Country.mmdb \
               && test ! -e box/clash/dashboard \
               || { echo "MISSING GeoX payloads or stale dashboard dir"; exit 1; }
             if [ "$arch" = "x86_64" ]; then
@@ -74,7 +74,7 @@ jobs:
               ./box/bin/curl --version | head -n 1
             fi
             ./build.sh "box_for_root-${VERSION}-${arch}.zip"
-            unzip -l "box_for_root-${VERSION}-${arch}.zip" | grep -E "box/bin/(xclash/meow|yq|curl|\.offline)|geosite.mrs|Country.mmdb"
+            unzip -l "box_for_root-${VERSION}-${arch}.zip" | grep -E "box/bin/(xclash/meow|yq|curl|\.offline)|geosite.dat|Country.mmdb"
             ls -lh "box_for_root-${VERSION}-${arch}.zip"
             git clean -fdx box/bin box/clash
           done

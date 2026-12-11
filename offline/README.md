@@ -38,9 +38,7 @@ offline/fetch-binaries.sh arm64     # pinned versions: offline/versions.env
 git clean -fdx box/bin box/clash  # drop fetched files again
 ```
 
-Building locally additionally requires `7z` (p7zip) to extract
-`geosite.mrs` from the upstream `BundleMRS.7z`. Fetched binaries are
-`.gitignore`d — never commit them. The release
+Fetched binaries are `.gitignore`d — never commit them. The release
 workflow (`.github/workflows/release.yml`, `offline` input) does the
 fetch/build/clean cycle itself. Set `SKIP_DASHBOARD=1` / `SKIP_GEO=1`
 for smaller dev builds.

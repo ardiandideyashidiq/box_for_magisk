@@ -239,13 +239,12 @@ upyq() {
 # Check and update geoip and geosite
 upgeox() {
   # su -c /data/adb/box/scripts/box.tool geox
-  # meow loads GeoIP from Country.mmdb and GeoSite from geosite.mrs only
-  # (the .dat geodata formats mihomo used are hard errors under meow).
+  # meow loads GeoIP from Country.mmdb and GeoSite from geosite.dat (or .mrs)
+  # meow loads GeoIP from Country.mmdb only (GeoIP.dat is not read); GeoSite accepts geosite.dat directly.
   geoip_file="${box_dir}/clash/Country.mmdb"
   geoip_url="https://github.com/MetaCubeX/meta-rules-dat/raw/release/country-lite.mmdb"
-  geosite_file="${box_dir}/clash/geosite.mrs"
-  # upstream ships geosite.mrs only inside BundleMRS.7z (no single-file asset)
-  geosite_url="https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/BundleMRS.7z"
+  geosite_file="${box_dir}/clash/geosite.dat"
+  geosite_url="https://github.com/MetaCubeX/meta-rules-dat/raw/release/geosite.dat"
 
   if [ "${update_geo}" = "true" ]; then
     log Info "clash daily updates GeoX → $(date)"
@@ -258,33 +257,11 @@ upgeox() {
       return 1
     fi
 
-    log Info "Downloading GeoSite bundle from: ${geosite_url}"
-    sevenz=""
-    for cand in 7z 7za /data/data/com.termux/files/usr/bin/7z; do
-      if command -v "${cand}" >/dev/null 2>&1 || [ -x "${cand}" ]; then
-        sevenz="${cand}"
-        break
-      fi
-    done
-    if [ -z "${sevenz}" ]; then
-      log Error "GeoSite update needs a 7z extractor (none found). Install p7zip (e.g. in Termux) or reinstall the offline zip to refresh geosite.mrs."
-      return 1
-    fi
-    geosite_bundle="${box_dir}/clash/BundleMRS.7z"
-    if upfile "${geosite_bundle}" "${geosite_url}"; then
-      mkdir -p "${box_dir}/clash/mrs_tmp"
-      if "${sevenz}" x -y -o"${box_dir}/clash/mrs_tmp" "${geosite_bundle}" >/dev/null 2>&1 \
-          && src_mrs=$(find "${box_dir}/clash/mrs_tmp" -iname geosite.mrs -type f | head -n 1) \
-          && [ -n "${src_mrs}" ] && mv "${src_mrs}" "${geosite_file}"; then
-        log Info "GeoSite file updated: ${geosite_file}"
-      else
-        log Error "Failed to extract geosite.mrs from BundleMRS.7z."
-        rm -rf "${box_dir}/clash/mrs_tmp"
-        return 1
-      fi
-      rm -rf "${box_dir}/clash/mrs_tmp" "${geosite_bundle}"
+    log Info "Downloading GeoSite file from: ${geosite_url}"
+    if upfile "${geosite_file}" "${geosite_url}"; then
+      log Info "GeoSite file updated: ${geosite_file}"
     else
-      log Error "Failed to download GeoSite bundle."
+      log Error "Failed to download GeoSite file."
       return 1
     fi
 
