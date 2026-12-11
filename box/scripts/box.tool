@@ -13,8 +13,8 @@ user_agent="box_for_root"
 # whether use ghproxy to accelerate github download
 url_ghproxy="https://ghfast.top"
 use_ghproxy="false"
-# to enable/disable download the stable meow kernel (disable = alpha builds)
-meow_stable="enable"
+# to enable/disable download the stable mihomo kernel
+mihomo_stable="enable"
 
 rev1="busybox wget --no-check-certificate -qO-"
 if which curl >/dev/null; then
@@ -239,15 +239,21 @@ upyq() {
 # Check and update geoip and geosite
 upgeox() {
   # su -c /data/adb/box/scripts/box.tool geox
-  # meow loads GeoIP from Country.mmdb and GeoSite from geosite.dat (or .mrs)
-  # meow loads GeoIP from Country.mmdb only (GeoIP.dat is not read); GeoSite accepts geosite.dat directly.
-  geoip_file="${box_dir}/clash/Country.mmdb"
-  geoip_url="https://github.com/MetaCubeX/meta-rules-dat/raw/release/country-lite.mmdb"
-  geosite_file="${box_dir}/clash/geosite.dat"
+  geodata_mode=$(busybox awk '!/^ *#/ && /geodata-mode:*./{print $2}' "${clash_config}")
+  [ -z "${geodata_mode}" ] && geodata_mode=false
+
+  if [ "${geodata_mode}" = "false" ]; then
+    geoip_file="${box_dir}/clash/Country.mmdb"
+    geoip_url="https://github.com/MetaCubeX/meta-rules-dat/raw/release/country-lite.mmdb"
+  else
+    geoip_file="${box_dir}/clash/GeoIP.dat"
+    geoip_url="https://github.com/MetaCubeX/meta-rules-dat/raw/release/geoip-lite.dat"
+  fi
+  geosite_file="${box_dir}/clash/GeoSite.dat"
   geosite_url="https://github.com/MetaCubeX/meta-rules-dat/raw/release/geosite.dat"
 
   if [ "${update_geo}" = "true" ]; then
-    log Info "clash daily updates GeoX → $(date)"
+    log Info "clash daily updates GeoX \u2192 $(date)"
 
     log Info "Downloading GeoIP file from: ${geoip_url}"
     if upfile "${geoip_file}" "${geoip_url}"; then
@@ -266,9 +272,9 @@ upgeox() {
     fi
 
     log Info "Cleaning old backup files..."
-    find "${box_dir}/clash" -maxdepth 1 -type f \( -name "*.bak" \) -delete >/dev/null
+    find "${box_dir}/clash" -maxdepth 1 -type f \( -name "*.db.bak" -o -name "*.dat.bak" -o -name "*.mmdb.bak" \) -delete >/dev/null
 
-    log Info "Geo update completed → $(date)"
+    log Info "Geo update completed \u2192 $(date)"
     return 0
   else
     log Info "Geo update disabled, skipping."
@@ -386,26 +392,25 @@ upsubs() {
 
 upkernel() {
   # su -c /data/adb/box/scripts/box.tool upkernel
-  # meow ships no Android-target assets; the static linux-musl builds are
-  # used on Android (no i686 linux build exists upstream).
   mkdir -p "${bin_dir}/backup"
   if [ -f "${bin_dir}/clash" ]; then
     cp "${bin_dir}/clash" "${bin_dir}/backup/clash.bak" >/dev/null 2>&1
   fi
   case $(uname -m) in
-    "aarch64") asset_arch="aarch64-unknown-linux-musl" ;;
-    "armv7l"|"armv8l") asset_arch="armv7-unknown-linux-musleabihf" ;;
-    "x86_64") asset_arch="x86_64-unknown-linux-musl" ;;
-    *) log Warning "Unsupported architecture: $(uname -m) (meow ships no i686 linux build)"; return 1 ;;
+    "aarch64") arch="arm64-v8"; platform="android" ;;
+    "armv7l"|"armv8l") arch="armv7"; platform="linux" ;;
+    "i686") arch="386"; platform="linux" ;;
+    "x86_64") arch="amd64"; platform="linux" ;;
+    *) log Warning "Unsupported architecture: $(uname -m)" >/dev/null; exit 1 ;;
   esac
-  file_kernel="meow-${asset_arch}"
+  file_kernel="clash-${arch}"
 
-  download_link="https://github.com/meow-rs/meow-rs/releases"
-  log Info "Updating Clash (meow) kernel from ${download_link}"
+  download_link="https://github.com/MetaCubeX/mihomo/releases"
+  log Info "Updating Clash (mihomo) kernel from ${download_link}"
 
-  if [ "${meow_stable}" = "enable" ]; then
+  if [ "${mihomo_stable}" = "enable" ]; then
     log Info "Fetching latest stable version..."
-    latest_version=$($rev1 "https://api.github.com/repos/meow-rs/meow-rs/releases/latest" \
+    latest_version=$($rev1 "https://api.github.com/repos/MetaCubeX/mihomo/releases" \
       | grep "tag_name" | busybox grep -oE "v[0-9.]*" | head -1)
     if [ -z "${latest_version}" ]; then
       log Error "Failed to retrieve latest stable version."
@@ -413,7 +418,6 @@ upkernel() {
     fi
     tag="$latest_version"
     log Info "Latest stable version: ${tag}"
-    filename="meow-${tag}-${asset_arch}.tar.gz"
   else
     log Info "Fetching latest alpha (Prerelease) version..."
     if [ "$use_ghproxy" == true ]; then
@@ -421,62 +425,53 @@ upkernel() {
       download_link="${url_ghproxy}/${download_link}"
     fi
     tag="Prerelease-Alpha"
-    alpha_sha=$($rev1 "${download_link}/expanded_assets/${tag}" \
-      | busybox grep -oE "alpha-[0-9a-f]+" | head -1 | cut -d- -f2)
-    if [ -z "${alpha_sha}" ]; then
+    latest_version=$($rev1 "${download_link}/expanded_assets/${tag}" \
+      | busybox grep -oE "alpha-[0-9a-z]+" | head -1)
+    if [ -z "${latest_version}" ]; then
       log Error "Failed to retrieve latest alpha version."
       return 1
     fi
-    log Info "Latest alpha version: alpha-${alpha_sha}"
-    filename="meow-alpha-${alpha_sha}-${asset_arch}.tar.gz"
+    log Info "Latest alpha version: ${latest_version}"
   fi
 
-  log Info "Preparing to download: ${filename}"
-  full_url="${download_link}/download/${tag}/${filename}"
+  filename="mihomo-${platform}-${arch}-${latest_version}"
+  log Info "Preparing to download: ${filename}.gz"
+
+  full_url="${download_link}/download/${tag}/${filename}.gz"
   log Info "Downloading from: ${full_url}"
-  if upfile "${box_dir}/${file_kernel}.tar.gz" "${full_url}"; then
-    log Info "Download completed successfully: ${box_dir}/${file_kernel}.tar.gz"
-    if upfile "${box_dir}/${file_kernel}.tar.gz.sha256" "${full_url}.sha256"; then
-      expected_sha=$(busybox awk '{print $1}' "${box_dir}/${file_kernel}.tar.gz.sha256")
-      actual_sha=$(sha256sum "${box_dir}/${file_kernel}.tar.gz" | busybox awk '{print $1}')
-      if [ "${expected_sha}" != "${actual_sha}" ]; then
-        log Error "SHA256 mismatch for ${filename}, aborting install."
-        return 1
-      fi
-      log Info "SHA256 verified."
-    fi
+  if upfile "${box_dir}/${file_kernel}.gz" "${full_url}"; then
+    log Info "Download completed successfully: ${box_dir}/${file_kernel}.gz"
     log Info "Installing kernel..."
     xkernel
   else
-    log Error "Failed to download meow binary."
+    log Error "Failed to download mihomo binary."
     return 1
   fi
 }
 
 # Check and update kernel
 xkernel() {
-  tar_command="tar"
-  if ! command -v tar >/dev/null; then
-    tar_command="busybox tar"
-    log Info "Using busybox tar"
+  gunzip_command="gunzip"
+  if ! command -v gunzip >/dev/null; then
+    gunzip_command="busybox gunzip"
+    log Info "Using busybox gunzip"
   else
-    log Info "Using system tar"
+    log Info "Using system gunzip"
   fi
 
-  mkdir -p "${bin_dir}/xclash" "${bin_dir}/update" && \
+  mkdir -p "${bin_dir}/xclash" && \
   log Info "Creating directory: ${bin_dir}/xclash"
 
-  log Info "Extracting kernel: ${box_dir}/${file_kernel}.tar.gz"
-  if ${tar_command} -xzf "${box_dir}/${file_kernel}.tar.gz" -C "${bin_dir}/update" >/dev/null; then
-    log Info "Extraction successful."
+  log Info "Extracting kernel: ${box_dir}/${file_kernel}.gz"
+  if ${gunzip_command} "${box_dir}/${file_kernel}.gz" >/dev/null; then
+    log Info "Extraction successful: ${box_dir}/${file_kernel}"
 
-    src_bin=$(find "${bin_dir}/update" -name meow -type f | head -n 1)
-    log Info "Moving kernel ${src_bin} to ${bin_dir}/xclash/meow"
-    if [ -n "${src_bin}" ] && mv "${src_bin}" "${bin_dir}/xclash/meow"; then
+    log Info "Moving kernel to ${bin_dir}/xclash/mihomo"
+    if mv "${box_dir}/${file_kernel}" "${bin_dir}/xclash/mihomo"; then
       log Info "Kernel moved successfully."
 
-      log Info "Creating symlink: ${bin_dir}/clash -> ${bin_dir}/xclash/meow"
-      ln -sf "${bin_dir}/xclash/meow" "${bin_dir}/clash"
+      log Info "Creating symlink: ${bin_dir}/clash -> ${bin_dir}/xclash/mihomo"
+      ln -sf "${bin_dir}/xclash/mihomo" "${bin_dir}/clash"
 
       if [ -f "${box_pid}" ]; then
         log Info "Restarting clash service..."
@@ -488,13 +483,67 @@ xkernel() {
       log Error "Failed to move the extracted kernel."
     fi
   else
-    log Error "Failed to extract kernel: ${box_dir}/${file_kernel}.tar.gz"
+    log Error "Failed to extract kernel: ${box_dir}/${file_kernel}.gz"
   fi
 
-  rm -rf "${bin_dir}/update"
   find "${box_dir}" -maxdepth 1 -type f -name "${file_kernel}.*" -delete >/dev/null
   chown ${box_user_group} ${bin_path}
   chmod 6755 ${bin_path}
+}
+
+# Check and update yacd
+upxui() {
+  # su -c /data/adb/box/scripts/box.tool upxui
+  local xdashboard="clash/dashboard"
+    file_dashboard="${box_dir}/${xdashboard}.zip"
+    url="https://github.com/Zephyruso/zashboard/archive/gh-pages.zip"
+    if [ "$use_ghproxy" == true ]; then
+      url="${url_ghproxy}/${url}"
+    fi
+    dir_name="zashboard-gh-pages"
+    log Debug "Download ${url}"
+
+    if which curl >/dev/null; then
+      rev2="curl -L --progress-bar --insecure ${url} -o"
+    else
+      rev2="busybox wget --no-check-certificate ${url} -O"
+    fi
+
+    if $rev2 "${file_dashboard}" >/dev/null; then
+      log Info "Dashboard file downloaded: ${file_dashboard}"
+    
+      if [ ! -d "${box_dir}/${xdashboard}" ]; then
+        log Info "Dashboard folder not exist, creating it"
+        mkdir "${box_dir}/${xdashboard}"
+      else
+        log Info "Dashboard folder exists, cleaning old files"
+        rm -rf "${box_dir}/${xdashboard}/"*
+      fi
+    
+      if command -v unzip >/dev/null; then
+        unzip_command="unzip"
+        log Info "Using system unzip"
+      else
+        unzip_command="busybox unzip"
+        log Info "Using busybox unzip"
+      fi
+    
+      log Info "Extracting dashboard from ${file_dashboard}..."
+      "${unzip_command}" -o "${file_dashboard}" "${dir_name}/*" -d "${box_dir}/${xdashboard}" >/dev/null
+    
+      log Info "Moving extracted files to ${box_dir}/${xdashboard}/"
+      mv -f "${box_dir}/${xdashboard}/$dir_name"/* "${box_dir}/${xdashboard}/"
+    
+      log Info "Cleaning up temporary files"
+      rm -f "${file_dashboard}"
+      rm -rf "${box_dir}/${xdashboard}/${dir_name}"
+    
+      log Info "Dashboard update completed successfully"
+    else
+      log Error "Failed to download dashboard"
+      return 1
+    fi
+    return 0
 }
 
 cgroup_blkio() {
@@ -663,14 +712,14 @@ path_webroot="/data/adb/modules/box_for_root/webroot/index.html"
   echo -e '
   <!DOCTYPE html>
   <script>
-      document.location = 'http://127.0.0.1:9090/ui'
+      document.location = 'http://127.0.0.1:9090/ui/'
   </script>
   </html>
   ' > $path_webroot
     # external-controller is a bind address (often 0.0.0.0:9090), which is not
     # a connectable host in browsers/WebViews; rewrite wildcards to loopback
     webroot_ip_port=$(echo "$ip_port" | sed 's/^0\.0\.0\.0/127.0.0.1/; s/^\[::\]/127.0.0.1/')
-    sed -i "s#document\.location =.*#document.location = 'http://$webroot_ip_port/ui'#" $path_webroot
+    sed -i "s#document\.location =.*#document.location = 'http://$webroot_ip_port/ui/'#" $path_webroot
 }
 
 bond0() {
@@ -752,6 +801,9 @@ case "$1" in
   upkernel)
     upkernel
     ;;
+  upxui)
+    upxui
+    ;;
   upyq|upcurl)
     $1
     ;;
@@ -766,6 +818,7 @@ case "$1" in
     upkernel
     upgeox
     upsubs
+    upxui
     ;;
   help|-h|--help|"")
     echo "Usage: $0 <command>"
@@ -780,6 +833,7 @@ case "$1" in
     echo "  geox        - Update GeoX database, then reload if running"
     echo "  subs        - Update clash subscription, then reload if running"
     echo "  upkernel    - Update kernel-related components"
+    echo "  upxui       - Update XUI panel"
     echo "  upyq        - Update yq binary"
     echo "  upcurl      - Update curl binary"
     echo "  reload      - Reload running service configuration"

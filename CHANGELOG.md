@@ -1,3 +1,8 @@
+#### Changelog v2.0.1 - 11-12-26
+- feat: clash-only mihomo build restored (offline per-arch installer bundles mihomo, dashboard and GeoIP/GeoSite)
+- feat: kernel pinned to mihomo v1.19.34 for offline builds
+- fix: webroot dashboard redirect and download retry hardening
+
 #### Changelog v2.0.0 - 11-12-26
 - BREAKING: clash-only - sing-box/xray/v2fly/hysteria removed
 - BREAKING: settings.ini clean break (bin_name/bin_list/xclash_option removed); installer deletes old core data on update
