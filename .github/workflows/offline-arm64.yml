@@ -1,0 +1,207 @@
+name: build-offline-arm64
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_geox:
+        description: 'Include GeoIP/GeoSite databases'
+        type: boolean
+        default: true
+      include_dashboard:
+        description: 'Include zashboard web UI (clash & sing-box)'
+        type: boolean
+        default: true
+      create_release:
+        description: 'Publish as GitHub pre-release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install required tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq jq curl unzip xz-utils zip
+
+      - name: Prepare payload directories
+        run: |
+          mkdir -p \
+            box/bin/xclash \
+            box/clash \
+            box/sing-box \
+            box/xray \
+            box/v2fly \
+            box/hysteria \
+            tmp_dl
+          touch box/.offline
+
+      - name: Download arm64 binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          gh_api() {
+            curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "$1"
+          }
+
+          # 1. yq (android/arm64)
+          echo "==> Downloading yq..."
+          curl -fsSL -o box/bin/yq \
+            "https://github.com/taamarin/yq/releases/download/prerelease/yq_android_arm64"
+
+          # 2. static-curl (linux/aarch64 glibc)
+          echo "==> Downloading curl..."
+          CURL_VER=$(gh_api "https://api.github.com/repos/stunnel/static-curl/releases/latest" \
+            | jq -r '.tag_name' | grep -oE '[0-9.]+')
+          echo "curl version: ${CURL_VER}"
+          curl -fsSL -o tmp_dl/curl.tar.xz \
+            "https://github.com/stunnel/static-curl/releases/download/${CURL_VER}/curl-linux-aarch64-glibc-${CURL_VER}.tar.xz"
+          tar -xJf tmp_dl/curl.tar.xz -C box/bin curl
+
+          # 3. clash / mihomo (android/arm64-v8)
+          echo "==> Downloading mihomo..."
+          MIHOMO_TAG=$(gh_api "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest" \
+            | jq -r '.tag_name')
+          echo "mihomo version: ${MIHOMO_TAG}"
+          curl -fsSL -o tmp_dl/mihomo.gz \
+            "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_TAG}/mihomo-android-arm64-v8-${MIHOMO_TAG}.gz"
+          gunzip -c tmp_dl/mihomo.gz > box/bin/xclash/mihomo
+
+          # 4. sing-box (android/arm64)
+          echo "==> Downloading sing-box..."
+          SINGBOX_TAG=$(gh_api "https://api.github.com/repos/SagerNet/sing-box/releases/latest" \
+            | jq -r '.tag_name')
+          echo "sing-box version: ${SINGBOX_TAG}"
+          SINGBOX_VER="${SINGBOX_TAG#v}"
+          curl -fsSL -o tmp_dl/sing-box.tar.gz \
+            "https://github.com/SagerNet/sing-box/releases/download/${SINGBOX_TAG}/sing-box-${SINGBOX_VER}-android-arm64.tar.gz"
+          tar -xf tmp_dl/sing-box.tar.gz -C tmp_dl
+          mv "tmp_dl/sing-box-${SINGBOX_VER}-android-arm64/sing-box" box/bin/sing-box
+
+          # 5. xray (android/arm64-v8a)
+          echo "==> Downloading xray..."
+          XRAY_TAG=$(gh_api "https://api.github.com/repos/XTLS/Xray-core/releases/latest" \
+            | jq -r '.tag_name')
+          echo "xray version: ${XRAY_TAG}"
+          curl -fsSL -o tmp_dl/xray.zip \
+            "https://github.com/XTLS/Xray-core/releases/download/${XRAY_TAG}/Xray-android-arm64-v8a.zip"
+          unzip -o -j tmp_dl/xray.zip xray -d box/bin
+
+          # 6. v2fly (android/arm64-v8a -> renamed to v2fly)
+          echo "==> Downloading v2fly..."
+          V2FLY_TAG=$(gh_api "https://api.github.com/repos/v2fly/v2ray-core/releases/latest" \
+            | jq -r '.tag_name')
+          echo "v2fly version: ${V2FLY_TAG}"
+          curl -fsSL -o tmp_dl/v2fly.zip \
+            "https://github.com/v2fly/v2ray-core/releases/download/${V2FLY_TAG}/v2ray-android-arm64-v8a.zip"
+          unzip -o -j tmp_dl/v2fly.zip v2ray -d tmp_dl/v2fly_out
+          mv tmp_dl/v2fly_out/v2ray box/bin/v2fly
+
+          # 7. hysteria (android/arm64)
+          echo "==> Downloading hysteria..."
+          HYSTERIA_TAG=$(gh_api "https://api.github.com/repos/apernet/hysteria/releases/latest" \
+            | jq -r '.tag_name')
+          HYSTERIA_TAG_ENC=$(jq -rn --arg v "${HYSTERIA_TAG}" '$v|@uri')
+          echo "hysteria version: ${HYSTERIA_TAG}"
+          curl -fsSL -o box/bin/hysteria \
+            "https://github.com/apernet/hysteria/releases/download/${HYSTERIA_TAG_ENC}/hysteria-android-arm64"
+
+          chmod 0700 box/bin/yq box/bin/curl
+          chmod 6755 box/bin/xclash/mihomo box/bin/sing-box box/bin/xray box/bin/v2fly box/bin/hysteria
+
+          echo "### Bundled arm64 binaries" >> "$GITHUB_STEP_SUMMARY"
+          echo "- yq: prerelease" >> "$GITHUB_STEP_SUMMARY"
+          echo "- curl: ${CURL_VER}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- mihomo: ${MIHOMO_TAG}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- sing-box: ${SINGBOX_TAG}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- xray: ${XRAY_TAG}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- v2fly: ${V2FLY_TAG}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- hysteria: ${HYSTERIA_TAG}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download GeoIP/GeoSite databases
+        if: ${{ inputs.include_geox }}
+        run: |
+          set -euo pipefail
+          BASE_URL="https://github.com/MetaCubeX/meta-rules-dat/raw/release"
+          echo "==> Downloading GeoX files..."
+          curl -fsSL -o box/clash/Country.mmdb "${BASE_URL}/country-lite.mmdb"
+          curl -fsSL -o tmp_dl/geoip-lite.dat "${BASE_URL}/geoip-lite.dat"
+          curl -fsSL -o tmp_dl/geosite.dat "${BASE_URL}/geosite.dat"
+          curl -fsSL -o box/sing-box/geoip.db "${BASE_URL}/geoip-lite.db"
+          curl -fsSL -o box/sing-box/geosite.db "${BASE_URL}/geosite.db"
+
+          cp tmp_dl/geosite.dat box/clash/GeoSite.dat
+          cp tmp_dl/geoip-lite.dat box/xray/geoip.dat
+          cp tmp_dl/geosite.dat box/xray/geosite.dat
+          cp tmp_dl/geoip-lite.dat box/v2fly/geoip.dat
+          cp tmp_dl/geosite.dat box/v2fly/geosite.dat
+
+      - name: Download zashboard web UI
+        if: ${{ inputs.include_dashboard }}
+        run: |
+          set -euo pipefail
+          echo "==> Downloading zashboard..."
+          curl -fsSL -o tmp_dl/zashboard.zip \
+            "https://github.com/Zephyruso/zashboard/archive/gh-pages.zip"
+          unzip -q -o tmp_dl/zashboard.zip "zashboard-gh-pages/*" -d tmp_dl/zashboard_out
+          mkdir -p box/clash/dashboard box/sing-box/dashboard
+          cp -r tmp_dl/zashboard_out/zashboard-gh-pages/* box/clash/dashboard/
+          cp -r tmp_dl/zashboard_out/zashboard-gh-pages/* box/sing-box/dashboard/
+
+      - name: Clean temporary downloads
+        run: rm -rf tmp_dl
+
+      - name: Build offline arm64 zip
+        id: build_zip
+        run: |
+          set -euo pipefail
+          VERSION=$(grep '^version=' module.prop | cut -d'=' -f2)
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          ZIP_NAME="box_for_root-${VERSION}-offline-arm64-${SHORT_SHA}.zip"
+
+          # Omit -ll so binary files are never altered
+          zip -r -o -X "${ZIP_NAME}" ./ \
+            -x '.git/*' \
+            -x 'CHANGELOG.md' \
+            -x 'update.json' \
+            -x 'build.sh' \
+            -x '.github/*' \
+            -x 'docs/*'
+
+          ls -lh "${ZIP_NAME}"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=offline-arm64-${VERSION}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.build_zip.outputs.zip_name }}
+          path: ${{ steps.build_zip.outputs.zip_name }}
+
+      - name: Create GitHub pre-release
+        if: ${{ inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.build_zip.outputs.tag }}
+          name: "Box for Root Offline ARM64 (${{ steps.build_zip.outputs.tag }})"
+          prerelease: true
+          files: ${{ steps.build_zip.outputs.zip_name }}
+          body: |
+            Offline ARM64 build bundling all core binaries (mihomo, sing-box, xray, v2fly, hysteria, yq, curl).
+            - GeoIP/GeoSite included: ${{ inputs.include_geox }}
+            - Dashboard (zashboard) included: ${{ inputs.include_dashboard }}

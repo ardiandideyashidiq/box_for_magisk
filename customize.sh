@@ -30,6 +30,16 @@ else
   ui_print "— Magisk version: $MAGISK_VER ($MAGISK_VER_CODE)"
 fi
 
+# Check if this is an offline arm64 bundle before touching /data/adb/box
+offline_bundle="false"
+if unzip -l "$ZIPFILE" 'box/.offline' 2>/dev/null | grep -q 'box/\.offline'; then
+  offline_bundle="true"
+  if [ "$ARCH" != "arm64" ]; then
+    abort "! This offline package is for arm64 only (detected: $ARCH)"
+  fi
+  ui_print "— Offline arm64 bundle detected."
+fi
+
 # Set up service directory and clean old installations
 mkdir -p "${service_dir}"
 if [ -d "/data/adb/modules/box_for_magisk" ]; then
@@ -75,15 +85,6 @@ set_perm $MODPATH/system/bin/sbfr 0 0 0755
 
 chmod ugo+x ${service_dir}/box_service.sh $MODPATH/uninstall.sh /data/adb/box/scripts/*
 
-# Offline builds (see offline/) bundle prebuilt binaries in box/bin/.
-# set_perm_recursive above left them 0644; make them executable now
-# (box.service re-checks permissions at start regardless).
-OFFLINE_BUILD=false
-[ -f /data/adb/box/bin/.offline ] && OFFLINE_BUILD=true
-for bundled_bin in yq curl xclash/mihomo; do
-  [ -f "/data/adb/box/bin/${bundled_bin}" ] && chmod 0755 "/data/adb/box/bin/${bundled_bin}"
-done
-
 apply_mirror() {
   ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   ui_print "— Do you want to use the 'ghfast.top' ?"
@@ -111,30 +112,25 @@ apply_mirror() {
   done
 }
 
-if [ "$OFFLINE_BUILD" = "true" ]; then
-  ui_print "— Offline build detected, skipping download mirror prompt"
+if [ "${offline_bundle}" = "true" ]; then
+  ui_print "— Skipping mirror & online download prompts (offline bundle)."
 else
   apply_mirror
   timeout 1 getevent -cl >/dev/null
 fi
 
 find_bin() {
-  # Check the installed location (bundled payload / previous overlay),
-  # not the update backup in $temp_bak: a binary already present here
-  # needs no download prompt. On an online-zip update the payload has
-  # no binaries, so this still prompts exactly as before and
-  # restore_kernel() below falls back to the backup if skipped.
+  bin_dir="$temp_bak"
+
   check_bin() {
     local name="$1"
-    local path="/data/adb/box/bin/$name"
+    local path="$bin_dir/bin/$name"
     if [ -e "$path" ]; then
         ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-        ui_print "— $name → ⭕ FOUND (bundled/existing, skipping download)"
-        return 0
+        ui_print "— $name → ⭕ FOUND"
     else
         ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ui_print "— $name → ❌ NOT FOUND"
-        return 1
     fi
   }
 
@@ -144,7 +140,7 @@ find_bin() {
     case "$bin" in
       yq) action="upyq" ;;
       curl) action="upcurl" ;;
-      *) action="all" ;;
+      *) action="all $bin" ;;
     esac
 
   START_TIME=$(date +%s)
@@ -173,15 +169,10 @@ find_bin() {
   }
 
   # List of binaries to check
-  for bin in yq curl; do
+  for bin in yq curl sing-box v2fly xray hysteria; do
     timeout 1 getevent -cl >/dev/null
 
-    if check_bin "$bin"; then
-      continue
-    elif [ "$OFFLINE_BUILD" = "true" ]; then
-      ui_print "— $bin → ❌ NOT FOUND (offline build, skipping download)"
-      continue
-    fi
+    check_bin "$bin"
     ui_print "— Do you want to download or update it?"
     ui_print "— [ Vol UP(+): Yes ]"
     ui_print "— [ Vol DOWN(-): No ]"
@@ -190,12 +181,13 @@ find_bin() {
   done
 
   # Special case for clash
-  if [ -e "/data/adb/box/bin/xclash/mihomo" ]; then
+  if [ -e "$bin_dir/bin/xclash/mihomo" ]; then
       ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-      ui_print "— mihomo → ⭕ FOUND (bundled/existing, skipping download)"
-  elif [ "$OFFLINE_BUILD" = "true" ]; then
-      ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-      ui_print "— mihomo → ❌ NOT FOUND (offline build, skipping download)"
+      ui_print "— mihomo → ⭕ FOUND"
+      ui_print "-- Do you want to download or update clash?"
+      ui_print "— [ Vol UP(+): Yes ]"
+      ui_print "— [ Vol DOWN(-): No ]"
+      handle_download "clash"
   else
       ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
       ui_print "— mihomo → ❌ NOT FOUND  "
@@ -206,15 +198,17 @@ find_bin() {
   fi
 }
 
-find_bin
-timeout 1 getevent -cl >/dev/null
+if [ "${offline_bundle}" != "true" ]; then
+  find_bin
+  timeout 1 getevent -cl >/dev/null
+fi
 
 restore_ini() {
   backup_ini="$temp_dir/settings.ini"
   target_ini="/data/adb/box/settings.ini"
   
   # List of keys to restore (separate with spaces)
-  keys="network_mode ipv6 renew update_subscription subscription_url_clash name_clash_config clash_config name_provide_clash_config clash_provide_path enable_network_service_control use_module_on_wifi_disconnect use_module_on_wifi use_ssid_matching use_wifi_list_mode wifi_ssids_list inotify_log_enabled"
+  keys="network_mode bin_name ipv6 xclash_option renew update_subscription subscription_url_clash subscription_url_singbox name_clash_config clash_config name_provide_clash_config clash_provide_path enable_network_service_control use_module_on_wifi_disconnect use_module_on_wifi use_ssid_matching use_wifi_list_mode wifi_ssids_list inotify_log_enabled"
   
   for key in $keys; do
       value=$(grep "^$key=" "$backup_ini")
@@ -265,12 +259,16 @@ timeout 1 getevent -cl >/dev/null
 # Restore backup configurations if present
 if [ "${backup_box}" = "true" ]; then
   ui_print "— Restoring configurations..."
+  ui_print "     ↳  xray"
+  ui_print "     ↳  hysteria"
   ui_print "     ↳  clash"
+  ui_print "     ↳  sing-box"
+  ui_print "     ↳  v2fly"
   restore_config() {
     config_dir="$1"
     [ -d "${temp_dir}/${config_dir}" ] && cp -rf "${temp_dir}/${config_dir}/"* "/data/adb/box/${config_dir}/"
   }
-  for dir in clash; do
+  for dir in clash xray v2fly sing-box hysteria; do
     restore_config "$dir"
   done
 
@@ -282,7 +280,7 @@ if [ "${backup_box}" = "true" ]; then
     fi
   }
 
-  for kernel in curl yq xclash/mihomo; do
+  for kernel in curl yq xray sing-box v2fly hysteria xclash/mihomo xclash/premium; do
     restore_kernel "$kernel"
   done
 
@@ -301,16 +299,6 @@ if [ "${backup_box}" = "true" ]; then
   cp -rf "${temp_dir}/package.list.cfg" "/data/adb/box/package.list.cfg"
 fi
 
-# Clash-only build: drop configs/binaries of removed cores from previous
-# installs so /data/adb/box only carries clash data going forward.
-if [ -d /data/adb/box/sing-box ] || [ -d /data/adb/box/xray ] || [ -d /data/adb/box/v2fly ] || [ -d /data/adb/box/hysteria ]; then
-  ui_print "— Removing old non-clash cores (clash-only build)"
-fi
-for old_core in sing-box xray v2fly hysteria; do
-  rm -rf "/data/adb/box/${old_core}" "/data/adb/box/bin/${old_core}"
-done
-rm -f /data/adb/box/bin/xclash/premium
-
 # create_resolv() {
   # # Check if the resolv.conf file exists
   # if [ ! -f /system/etc/resolv.conf ]; then
@@ -326,6 +314,21 @@ rm -f /data/adb/box/bin/xclash/premium
   # ui_print "— create $MODPATH/system/etc/resolv.conf"
 # }
 # create_resolv
+
+# Ensure executable permissions and clash symlink for bundled binaries
+if [ "${offline_bundle}" = "true" ]; then
+  ui_print "— Configuring bundled arm64 binaries..."
+  for helper_bin in yq curl; do
+    [ -f "/data/adb/box/bin/${helper_bin}" ] && chmod 0700 "/data/adb/box/bin/${helper_bin}"
+  done
+  for core_bin in sing-box xray v2fly hysteria xclash/mihomo xclash/premium; do
+    [ -f "/data/adb/box/bin/${core_bin}" ] && chmod 6755 "/data/adb/box/bin/${core_bin}"
+  done
+  if [ -f "/data/adb/box/bin/xclash/mihomo" ]; then
+    ln -sf "/data/adb/box/bin/xclash/mihomo" "/data/adb/box/bin/clash"
+  fi
+  rm -f /data/adb/box/.offline
+fi
 
 # Update module description if no kernel binaries are found
 [ -z "$(find /data/adb/box/bin -type f)" ] && sed -Ei 's/^description=(\[.*][[:space:]]*)?/description=[ 😱 Module installed but manual Kernel download required ] /g' $MODPATH/module.prop
