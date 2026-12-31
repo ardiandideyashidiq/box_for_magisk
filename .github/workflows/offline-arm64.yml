@@ -1,6 +1,9 @@
 name: build-offline-arm64
 
 on:
+  push:
+    branches:
+      - mihomo
   workflow_dispatch:
     inputs:
       include_geox:
@@ -134,7 +137,7 @@ jobs:
           echo "- hysteria: ${HYSTERIA_TAG}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Download GeoIP/GeoSite databases
-        if: ${{ inputs.include_geox }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.include_geox }}
         run: |
           set -euo pipefail
           BASE_URL="https://github.com/MetaCubeX/meta-rules-dat/raw/release"
@@ -152,7 +155,7 @@ jobs:
           cp tmp_dl/geosite.dat box/v2fly/geosite.dat
 
       - name: Download zashboard web UI
-        if: ${{ inputs.include_dashboard }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.include_dashboard }}
         run: |
           set -euo pipefail
           echo "==> Downloading zashboard..."
