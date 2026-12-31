@@ -15,9 +15,9 @@ on:
         type: boolean
         default: true
       create_release:
-        description: 'Publish as GitHub pre-release'
+        description: 'Publish as GitHub release'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
@@ -196,8 +196,8 @@ jobs:
           name: ${{ steps.build_zip.outputs.zip_name }}
           path: ${{ steps.build_zip.outputs.zip_name }}
 
-      - name: Create GitHub pre-release
-        if: ${{ inputs.create_release }}
+      - name: Create GitHub release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.create_release }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.build_zip.outputs.tag }}
@@ -206,5 +206,5 @@ jobs:
           files: ${{ steps.build_zip.outputs.zip_name }}
           body: |
             Offline ARM64 build bundling all core binaries (mihomo, sing-box, xray, v2fly, hysteria, yq, curl).
-            - GeoIP/GeoSite included: ${{ inputs.include_geox }}
-            - Dashboard (zashboard) included: ${{ inputs.include_dashboard }}
+            - GeoIP/GeoSite included: ${{ github.event_name != 'workflow_dispatch' || inputs.include_geox }}
+            - Dashboard (zashboard) included: ${{ github.event_name != 'workflow_dispatch' || inputs.include_dashboard }}
